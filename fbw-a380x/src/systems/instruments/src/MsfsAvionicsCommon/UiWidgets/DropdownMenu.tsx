@@ -1,4 +1,4 @@
-//  Copyright (c) 2024-2025 FlyByWire Simulations
+//  Copyright (c) 2024-2026 FlyByWire Simulations
 //  SPDX-License-Identifier: GPL-3.0
 
 import {
@@ -7,6 +7,8 @@ import {
   Consumer,
   DisplayComponent,
   FSComponent,
+  MappedSubject,
+  MutableSubscribable,
   Subject,
   Subscribable,
   SubscribableArray,
@@ -14,26 +16,36 @@ import {
   Subscription,
   VNode,
 } from '@microsoft/msfs-sdk';
-import { InputField, InteractionMode } from 'instruments/src/MsfsAvionicsCommon/UiWidgets/InputField';
-import { DropdownFieldFormat } from 'instruments/src/MFD/pages/common/DataEntryFormats';
+import { InputField, InteractionMode } from './InputField';
+import { DropdownFieldFormat } from '../../MFD/pages/common/DataEntryFormats';
+import { EfisSide } from '@flybywiresim/fbw-sdk';
 
 interface DropdownMenuProps extends ComponentProps {
   values: SubscribableArray<string>;
-  selectedIndex: Subject<number | null>;
-  freeTextAllowed: boolean;
+  selectedIndex: Subscribable<number | null> | MutableSubscribable<number | null>;
+  freeTextAllowed?: boolean;
   idPrefix: string;
   /** If defined, this component does not update the selectedIndex prop by itself, but rather calls this method. */
   onModified?: (newSelectedIndex: number | null, freeTextEntry: string) => void;
   inactive?: Subscribable<boolean>;
+  disabled?: Subscribable<boolean>;
   containerStyle?: string;
   alignLabels?: 'flex-start' | 'center' | 'flex-end' | Subscribable<'flex-start' | 'center' | 'flex-end'>;
   /** Defined by the width of the component */
   numberOfDigitsForInputField?: number;
   tmpyActive?: Subscribable<boolean>;
   /** Only handles KCCU input for respective side, receives key name only */
-  hEventConsumer: Consumer<string>;
+  hEventConsumer: Consumer<[EfisSide, string]>;
   /** Kccu uses the HW keys, and doesn't focus input fields */
   interactionMode: Subscribable<InteractionMode>;
+
+  /**
+   * Indicates whether the user is allowed to type a dropdown value rather than selecting from the list.
+   */
+  keyboardEntryAllowed?: boolean;
+
+  /** Callback invoked when a text entry is not in the list of values. */
+  errorOnNotInList?: () => void;
 }
 
 /*
@@ -47,17 +59,29 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
 
   private readonly dropdownSelectorRef = FSComponent.createRef<HTMLDivElement>();
 
-  private readonly dropdownInnerRef = FSComponent.createRef<HTMLDivElement>();
-
-  private readonly dropdownArrowRef = FSComponent.createRef<HTMLDivElement>();
-
   private readonly dropdownMenuRef = FSComponent.createRef<HTMLDivElement>();
 
   private readonly dropdownIsOpened = Subject.create(false);
 
+  private readonly dropdownMenuDisplay = this.dropdownIsOpened.map((opened) => (opened ? 'block' : 'none'));
+
   private readonly inputFieldRef = FSComponent.createRef<InputField<string>>();
 
   private readonly inputFieldValue = Subject.create<string | null>('');
+
+  private readonly inactive = SubscribableUtils.toSubscribable(this.props.inactive ?? Subject.create(false), true);
+
+  private readonly disabled = SubscribableUtils.toSubscribable(this.props.disabled ?? Subject.create(false), true);
+
+  private readonly tmpyActive = SubscribableUtils.toSubscribable(this.props.tmpyActive ?? Subject.create(false), true);
+
+  private readonly disabledWhenActive = MappedSubject.create(
+    ([inactive, disabled]) => !inactive && disabled,
+    this.inactive,
+    this.disabled,
+  );
+
+  private readonly dropdownArrowFill = this.disabled.map((isDisabled) => (isDisabled ? 'gray' : 'white'));
 
   private freeTextEntered = false;
 
@@ -67,17 +91,17 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
 
   private onDropdownOpenedCallback: (() => void | undefined) | undefined = undefined;
 
-  private alignTextSub: Subscribable<'flex-start' | 'center' | 'flex-end'> = SubscribableUtils.toSubscribable(
+  private readonly alignTextSub: Subscribable<'flex-start' | 'center' | 'flex-end'> = SubscribableUtils.toSubscribable(
     this.props.alignLabels ?? 'center',
     true,
   );
 
   private onClick(i: number) {
-    if (!this.props.inactive?.get()) {
+    if (!this.inactive.get() && !this.disabled.get()) {
       this.freeTextEntered = false;
       if (this.props.onModified) {
         this.props.onModified(this.renderedDropdownOptionsIndices[i], '');
-      } else {
+      } else if (SubscribableUtils.isMutableSubscribable(this.props.selectedIndex)) {
         this.props.selectedIndex.set(this.renderedDropdownOptionsIndices[i]);
       }
       this.dropdownIsOpened.set(false);
@@ -86,19 +110,31 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
   }
 
   private onFieldSubmit(text: string) {
-    if (this.props.onModified && !this.props.inactive?.get()) {
-      // selected index of -1 marks free text entry
-      if (this.props.freeTextAllowed) {
-        this.props.onModified(-1, text);
+    if (!this.inactive.get() && !this.disabled.get()) {
+      let error = false;
+
+      if (this.props.keyboardEntryAllowed || this.props.freeTextAllowed) {
+        if (
+          text.length > 0 &&
+          this.props.errorOnNotInList !== undefined &&
+          !this.props.values.getArray().includes(text)
+        ) {
+          this.props.errorOnNotInList();
+          error = true;
+        }
+      }
+      if (!error) {
+        if (this.props.onModified !== undefined) {
+          this.props.onModified(-1, text); // selected index of -1 marks free text entry
+        }
       }
 
-      this.dropdownMenuRef.instance.style.display = 'none';
       this.freeTextEntered = true;
-      this.inputFieldValue.set(text);
+      this.inputFieldValue.set(error ? this.props.values.get(this.props.selectedIndex.get() ?? 0) : text);
       this.dropdownIsOpened.set(false);
       this.freeTextEntered = false;
+      this.filterList('');
     }
-    this.filterList('');
   }
 
   private filterList(text: string) {
@@ -120,13 +156,6 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
 
   onAfterRender(node: VNode): void {
     super.onAfterRender(node);
-
-    if (this.props.inactive === undefined) {
-      this.props.inactive = Subject.create(false);
-    }
-    if (this.props.tmpyActive === undefined) {
-      this.props.tmpyActive = Subject.create(false);
-    }
 
     this.subs.push(
       this.renderedDropdownOptions.sub((_, __, ___, array) => {
@@ -189,8 +218,6 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
 
     this.subs.push(
       this.dropdownIsOpened.sub((opened) => {
-        this.dropdownMenuRef.instance.style.display = opened ? 'block' : 'none';
-
         this.onDropdownOpenedCallback?.();
         this.onDropdownOpenedCallback = undefined;
 
@@ -206,23 +233,12 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
       }),
     );
 
-    this.subs.push(
-      this.props.inactive.sub((val) => {
-        if (val) {
-          this.dropdownSelectorRef.getOrDefault()?.classList.add('inactive');
-          this.dropdownArrowRef.getOrDefault()?.classList.add('inactive');
-        } else {
-          this.dropdownSelectorRef.getOrDefault()?.classList.remove('inactive');
-          this.dropdownArrowRef.getOrDefault()?.classList.remove('inactive');
-        }
-      }, true),
-    );
-
+    this.subs.push(this.dropdownArrowFill, this.disabledWhenActive);
     // TODO add KCCU events
   }
 
   private onOpenCloseClick() {
-    if (!this.props.inactive?.get()) {
+    if (!this.inactive.get() && !this.disabled.get()) {
       this.dropdownIsOpened.set(!this.dropdownIsOpened.get());
     }
   }
@@ -271,10 +287,20 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
   render(): VNode {
     return (
       <div class="mfd-dropdown-container" ref={this.topRef} style={this.props.containerStyle}>
-        <div ref={this.dropdownSelectorRef} class="mfd-dropdown-outer">
+        <div
+          ref={this.dropdownSelectorRef}
+          class={{
+            'mfd-dropdown-outer': true,
+            inactive: this.inactive,
+            disabled: this.disabledWhenActive,
+          }}
+        >
           <div
-            ref={this.dropdownInnerRef}
-            class="mfd-dropdown-inner"
+            class={{
+              'mfd-dropdown-inner': true,
+              inactive: this.inactive,
+              disabled: this.disabledWhenActive,
+            }}
             style={`justify-content: ${this.props.alignLabels};`}
           >
             <InputField<string>
@@ -283,27 +309,32 @@ export class DropdownMenu extends DisplayComponent<DropdownMenuProps> {
               value={this.inputFieldValue}
               containerStyle="border: 2px inset transparent"
               alignText={this.props.alignLabels}
-              canOverflow={this.props.freeTextAllowed}
+              freeText={this.props.freeTextAllowed}
               onModified={(text) => this.onFieldSubmit(text ?? '')}
               onInput={(text) => this.onFieldChanged(text)}
-              inactive={this.props.inactive}
+              inactive={this.inactive}
+              disabled={this.disabled}
               handleFocusBlurExternally
-              tmpyActive={this.props.tmpyActive}
+              tmpyActive={this.tmpyActive}
               hEventConsumer={this.props.hEventConsumer}
               interactionMode={this.props.interactionMode}
+              errorHandler={() => {}}
+              fixedValuesDropDown={!this.props.keyboardEntryAllowed && !this.props.freeTextAllowed}
             />
           </div>
-          <div ref={this.dropdownArrowRef} class="mfd-dropdown-arrow">
+          <div
+            class={{
+              'mfd-dropdown-arrow': true,
+              inactive: this.inactive,
+              disabled: this.disabledWhenActive,
+            }}
+          >
             <svg height="15" width="15">
-              <polygon points="0,0 15,0 7.5,15" style="fill: white" />
+              <polygon points="0,0 15,0 7.5,15" style={{ fill: this.dropdownArrowFill }} />
             </svg>
           </div>
         </div>
-        <div
-          ref={this.dropdownMenuRef}
-          class="mfd-dropdown-menu"
-          style={`display: ${this.dropdownIsOpened.get() ? 'block' : 'none'}`}
-        />
+        <div ref={this.dropdownMenuRef} class="mfd-dropdown-menu" style={{ display: this.dropdownMenuDisplay }} />
       </div>
     );
   }

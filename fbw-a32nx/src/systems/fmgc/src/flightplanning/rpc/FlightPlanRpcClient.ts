@@ -27,6 +27,7 @@ import { FlightPlan } from '../plans/FlightPlan';
 import { FlightPlanLeg } from '@fmgc/flightplanning/legs/FlightPlanLeg';
 import { FlightPlanBatch } from '@fmgc/flightplanning/plans/FlightPlanBatch';
 import { FlightPlanEvents } from '@fmgc/flightplanning/sync/FlightPlanEvents';
+import { PropagatedWindEntry, WindEntry, WindVector } from '../data/wind';
 
 export type FunctionsOnlyAndUnwrapPromises<T> = {
   [k in keyof T as T[k] extends (...args: any) => Promise<any> ? k : never]: T[k] extends (
@@ -239,6 +240,10 @@ export class FlightPlanRpcClient<P extends FlightPlanPerformanceData> implements
 
   secondaryCopyFromActive(index: number, isBeforeEngineStart: boolean): Promise<void> {
     return this.callFunctionViaRpc('secondaryCopyFromActive', index, isBeforeEngineStart);
+  }
+
+  secondaryCopyFromSecondary(from: number, to: number, isBeforeEngineStart: boolean): Promise<void> {
+    return this.callFunctionViaRpc('secondaryCopyFromSecondary', from, to, isBeforeEngineStart);
   }
 
   secondaryDelete(index: number): Promise<void> {
@@ -464,6 +469,14 @@ export class FlightPlanRpcClient<P extends FlightPlanPerformanceData> implements
     return this.callFunctionViaRpc('editLegDefinition', atIndex, changes, planIndex, alternate);
   }
 
+  setOverfly(atIndex: number, overfly: boolean, planIndex: number, alternate: boolean): Promise<void> {
+    return this.callFunctionViaRpc('setOverfly', atIndex, overfly, planIndex, alternate);
+  }
+
+  toggleOverfly(atIndex: number, planIndex: number, alternate: boolean): Promise<void> {
+    return this.callFunctionViaRpc('toggleOverfly', atIndex, planIndex, alternate);
+  }
+
   setFixInfoEntry(index: 1 | 2 | 3 | 4, fixInfo: FixInfoEntry | null, planIndex: number): Promise<void> {
     return this.callFunctionViaRpc('setFixInfoEntry', index, fixInfo, planIndex);
   }
@@ -479,18 +492,23 @@ export class FlightPlanRpcClient<P extends FlightPlanPerformanceData> implements
   setPilotEntryClimbSpeedLimitSpeed(value: number, planIndex: FlightPlanIndex, alternate: boolean): Promise<void> {
     return this.callFunctionViaRpc('setPilotEntryClimbSpeedLimitSpeed', value, planIndex, alternate);
   }
+
   setPilotEntryClimbSpeedLimitAltitude(value: number, planIndex: FlightPlanIndex, alternate: boolean): Promise<void> {
     return this.callFunctionViaRpc('setPilotEntryClimbSpeedLimitAltitude', value, planIndex, alternate);
   }
+
   deleteClimbSpeedLimit(planIndex: FlightPlanIndex, alternate: boolean): Promise<void> {
     return this.callFunctionViaRpc('deleteClimbSpeedLimit', planIndex, alternate);
   }
+
   setPilotEntryDescentSpeedLimitSpeed(value: number, planIndex: FlightPlanIndex, alternate: boolean): Promise<void> {
     return this.callFunctionViaRpc('setPilotEntryDescentSpeedLimitSpeed', value, planIndex, alternate);
   }
+
   setPilotEntryDescentSpeedLimitAltitude(value: number, planIndex: FlightPlanIndex, alternate: boolean): Promise<void> {
     return this.callFunctionViaRpc('setPilotEntryDescentSpeedLimitAltitude', value, planIndex, alternate);
   }
+
   deleteDescentSpeedLimit(planIndex: FlightPlanIndex, alternate: boolean): Promise<void> {
     return this.callFunctionViaRpc('deleteDescentSpeedLimit', planIndex, alternate);
   }
@@ -518,5 +536,92 @@ export class FlightPlanRpcClient<P extends FlightPlanPerformanceData> implements
 
   closeBatch(uuid: string): Promise<FlightPlanBatch> {
     return this.callFunctionViaRpc('closeBatch', uuid);
+  }
+
+  propagateWindsAt(atIndex: number, result: PropagatedWindEntry[], planIndex: number): PropagatedWindEntry[] {
+    return this.propagateWindsAt(atIndex, result, planIndex);
+  }
+
+  addCruiseWindEntry(atIndex: number, entry: WindEntry, planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('addCruiseWindEntry', atIndex, entry, planIndex);
+  }
+
+  deleteCruiseWindEntry(atIndex: number, altitude: number, planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('deleteCruiseWindEntry', atIndex, altitude, planIndex);
+  }
+
+  editCruiseWindEntry(atIndex: number, altitude: number, newEntry: WindEntry, planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('editCruiseWindEntry', atIndex, altitude, newEntry, planIndex);
+  }
+
+  setClimbWindEntry(altitude: number, entry: WindEntry | null, planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('setClimbWindEntry', altitude, entry, planIndex);
+  }
+
+  editClimbWindEntry(index: number, entry: WindEntry, planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('editClimbWindEntry', index, entry, planIndex);
+  }
+
+  setDescentWindEntry(
+    altitude: number,
+    entry: WindEntry | null,
+    planIndex: number,
+    shouldUpdateTwrWind: boolean,
+  ): Promise<void> {
+    return this.callFunctionViaRpc('setDescentWindEntry', altitude, entry, planIndex, shouldUpdateTwrWind);
+  }
+
+  editDescentWindEntry(index: number, entry: WindEntry, planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('editDescentWindEntry', index, entry, planIndex);
+  }
+
+  deleteAllClimbWindEntries(): Promise<void> {
+    return this.callFunctionViaRpc('deleteAllClimbWindEntries');
+  }
+
+  deleteClimbWindEntries(planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('deleteClimbWindEntries', planIndex);
+  }
+
+  deleteDescentWindEntries(planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('deleteDescentWindEntries', planIndex);
+  }
+
+  setAlternateWind(entry: WindVector | null, planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('setAlternateWind', entry, planIndex);
+  }
+
+  clearAlternateWind(planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('clearAlternateWind', planIndex);
+  }
+
+  insertWindUplink(planIndex: number): Promise<void> {
+    return this.callFunctionViaRpc('insertWindUplink', planIndex);
+  }
+
+  /** @inheritdoc */
+  public tryActivateEngineOutSid(): Promise<boolean> {
+    return this.callFunctionViaRpc('tryActivateEngineOutSid');
+  }
+
+  /** @inheritdoc */
+  public tryEraseEngineOutSid(): Promise<boolean> {
+    return this.callFunctionViaRpc('tryActivateEngineOutSid');
+  }
+
+  getHistoryWindsEntries(sortByAltitudeAscending?: boolean): Promise<Readonly<WindEntry>[]> {
+    return this.callFunctionViaRpc('getHistoryWindsEntries', sortByAltitudeAscending);
+  }
+  insertHistoryWinds(): Promise<boolean> {
+    return this.callFunctionViaRpc('insertHistoryWinds');
+  }
+  historyWindInsertionAllowed(): Promise<boolean> {
+    return this.callFunctionViaRpc('historyWindInsertionAllowed');
+  }
+  setApproachWind(direction: number | null, magnitude: number | null, planIndex: number): Promise<boolean> {
+    return this.callFunctionViaRpc('setApproachWind', direction, magnitude, planIndex);
+  }
+  deleteApproachWind(planIndex: number): Promise<boolean> {
+    return this.callFunctionViaRpc('deleteApproachWind', planIndex);
   }
 }

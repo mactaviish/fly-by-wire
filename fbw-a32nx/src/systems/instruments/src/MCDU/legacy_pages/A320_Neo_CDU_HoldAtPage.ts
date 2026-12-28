@@ -6,17 +6,12 @@
 import { CDUFlightPlanPage } from './A320_Neo_CDU_FlightPlanPage';
 import { CDULateralRevisionPage } from './A320_Neo_CDU_LateralRevisionPage';
 import { NXSystemMessages } from '../messages/NXSystemMessages';
-import { WaypointArea } from '@flybywiresim/fbw-sdk';
+import { TurnDirection, WaypointArea } from '@flybywiresim/fbw-sdk';
 import { LegacyFmsPageInterface } from '../legacy/LegacyFmsPageInterface';
 import { NavigationDatabaseService } from '@fmgc/flightplanning/NavigationDatabaseService';
 import { FlightPlanIndex } from '@fmgc/flightplanning/FlightPlanManager';
-
-const TurnDirection = Object.freeze({
-  Unknown: 'U',
-  Left: 'L',
-  Right: 'R',
-  Either: 'E',
-});
+import { FlightPlanLeg, isDiscontinuity } from '@fmgc/flightplanning/legs/FlightPlanLeg';
+import { HoldData } from '@fmgc/flightplanning/data/flightplan';
 
 const HoldType = Object.freeze({
   Computed: 0,
@@ -43,8 +38,8 @@ export class CDUHoldAtPage {
         ? waypoint.definition.altitude1
         : SimVar.GetSimVarValue('INDICATED ALTITUDE', 'feet');
 
-      let defaultHold;
-      let modifiedHold;
+      let defaultHold: HoldData;
+      let modifiedHold: HoldData | undefined;
       if (editingHx) {
         defaultHold = waypoint.defaultHold;
         modifiedHold = waypoint.modifiedHold;
@@ -65,7 +60,6 @@ export class CDUHoldAtPage {
           time: alt <= 14000 ? 1 : 1.5,
           type: HoldType.Computed,
         };
-        modifiedHold = {};
 
         const fix = waypoint.terminationWaypoint();
         const promises = [];
@@ -174,9 +168,9 @@ export class CDUHoldAtPage {
   static addOrEditManualHold(
     mcdu: LegacyFmsPageInterface,
     atIndex,
-    desiredHold,
-    modifiedHold,
-    defaultHold,
+    desiredHold: HoldData,
+    modifiedHold: HoldData | undefined,
+    defaultHold: HoldData,
     planIndex,
     alternate,
   ) {
@@ -317,24 +311,19 @@ export class CDUHoldAtPage {
 
     // erase/return
     mcdu.onLeftInput[5] = () => {
+      const element = targetPlan.maybeElementAt(originalFpIndex);
+      if (isDiscontinuity(element)) {
+        // Failsafe
+        CDUFlightPlanPage.ShowPage(mcdu, 0, false, forPlan);
+        return;
+      }
+
       if (tmpy) {
         mcdu.eraseTemporaryFlightPlan(() => {
-          CDULateralRevisionPage.ShowPage(
-            mcdu,
-            targetPlan.maybeElementAt(originalFpIndex),
-            originalFpIndex,
-            forPlan,
-            inAlternate,
-          );
+          CDULateralRevisionPage.ShowPage(mcdu, element, originalFpIndex, forPlan, inAlternate);
         });
       } else {
-        CDULateralRevisionPage.ShowPage(
-          mcdu,
-          targetPlan.maybeElementAt(originalFpIndex),
-          originalFpIndex,
-          forPlan,
-          inAlternate,
-        );
+        CDULateralRevisionPage.ShowPage(mcdu, element, originalFpIndex, forPlan, inAlternate);
       }
     };
 
@@ -342,7 +331,7 @@ export class CDUHoldAtPage {
     mcdu.onRightInput[5] = () => {
       if (tmpy) {
         mcdu.insertTemporaryFlightPlan(() => {
-          CDUFlightPlanPage.ShowPage(mcdu, waypointIndexFP, forPlan);
+          CDUFlightPlanPage.ShowPage(mcdu, waypointIndexFP, false, forPlan);
         });
       }
     };
@@ -372,17 +361,22 @@ export class CDUHoldAtPage {
 
   static async modifyHold(
     mcdu: LegacyFmsPageInterface,
-    waypointIndexFP,
-    /** @type {FlightPlanLeg} */ waypointData,
-    param,
-    value,
-    forPlan,
-    inAlternate,
+    waypointIndexFP: number,
+    waypointData: FlightPlanLeg,
+    param: string,
+    value: number | string,
+    forPlan: number,
+    inAlternate: boolean,
   ) {
     if (waypointData.modifiedHold === undefined) {
-      waypointData.modifiedHold = {};
+      waypointData.modifiedHold = {
+        inboundMagneticCourse: waypointData.defaultHold.inboundMagneticCourse,
+        turnDirection: waypointData.defaultHold.turnDirection,
+        time: waypointData.defaultHold.time,
+        distance: waypointData.defaultHold.distance,
+        type: HoldType.Modified,
+      };
     }
-
     waypointData.modifiedHold.type = HoldType.Modified;
 
     if (param === 'time') {

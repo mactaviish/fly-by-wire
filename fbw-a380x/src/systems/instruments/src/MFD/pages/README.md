@@ -14,11 +14,11 @@ Status legend:
 
 | Status      | URI | Sprint/Prio | Missing functionality |
 | ------------- | ------------- | ------------- | ---------- |
-| ✅ | fms/\*/init | 1 | CPNY WIND REQUEST, RTE SEL, ALTN RTE SEL, CPNY T.O REQUEST |
+| ✅ | fms/\*/init | 1 | RTE SEL, ALTN RTE SEL, CPNY T.O REQUEST |
 | ✅ | fms/\*/fuel-load | 1 | correct fuel calculation, FUEL PLANNING |
 | ✅ | fms/\*/perf | 1 | OPT FL, REC MAX, EO behavior, display of type of speed restriction (when MANAGED), PRED TO |
 |  |  |  |  |
-| ✅ | fms/\*/f-pln | 1 | F-PLN INFO button, exit of hold not possible via button |
+| ✅ | fms/\*/f-pln | 1 | F-PLN INFO button |
 | ✅ | fms/\*/f-pln-departure | 1 | - |
 | ✅ | fms/\*/f-pln-arrival | 1 | - |
 | ✅ | fms/\*/f-pln-airways | 1 | not scrollable |
@@ -26,14 +26,14 @@ Status legend:
 | ✅ | fms/\*/f-pln-duplicate-names | 1 | not scrollable |
 | ✅ | fms/\*/f-pln-cpny-f-pln-req | 1 | Just SimBrief download right now |
 | ✅ | fms/\*/f-pln-hold | 2 | last exit predictions, database holds |
-| ✅ | fms/\*/f-pln-vert-rev | 2 | RTA (except ETT), CMS, STEP ALTs, setting whether CLB/DES cstr |
+| ✅ | fms/\*/f-pln-vert-rev | 2 | RTA (except ETT), CMS, STEP ALTs OPT, ALT CSTR ERROR |
 | 🟥 | fms/\*/f-pln-rte-sel | 3 | tbd |
 | 🟥 | fms/\*/f-pln-offset | 3 | tbd |
 | ✅ | fms/\*/f-pln-fix-info | 3 | intecept predictions, abeam, insert as waypoint |
 | 🟥 | fms/\*/f-pln-alternate | 3 | tbd |
 | 🟥 | fms/\*/f-pln-closest-airports | 3 | tbd |
 | 🟥 | fms/\*/f-pln-cpny-wind-data-req | 4 | tbd |
-| 🟥 | fms/\*/wind | 4 | tbd |
+| ✅ | fms/\*/wind | 4 | Cruise Temperature |
 | 🟥 | fms/\*/f-pln-cpny-to-data-req | 9 | tbd |
 | 🟥 | fms/\*/f-pln-cpny-to-data-recv | 9 | tbd |
 | 🟥 | fms/\*/f-pln-equi-time-point | 9 | tbd |
@@ -46,9 +46,9 @@ Status legend:
 | 🟥 | fms/position/report | 4 | tbd |
 | 🟥 | fms/position/time | 4 | tbd |
 |  |  |  |  |
-| 🟥 | fms/sec/index | 4 | tbd |
+| ✅ | fms/sec/index | 4 | XFR TO MAILBOX |
 |  |  |  |  |
-| ✅ | fms/data/status | 2 | FMS P/N page, swap DB, idle/perf factors |
+| ✅ | fms/data/status | 2 | FMS P/N page, idle/perf factors |
 | ✅ | fms/data/airport | 2 | pilot stored runways missing |
 | 🟥 | fms/data/navaid | 2 | tbd |
 | 🟥 | fms/data/waypoint | 2 | tbd |

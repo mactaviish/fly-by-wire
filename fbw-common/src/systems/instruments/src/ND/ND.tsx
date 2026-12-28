@@ -12,10 +12,11 @@ import {
   MappedSubject,
   Subject,
   Subscribable,
+  UnitType,
   VNode,
 } from '@microsoft/msfs-sdk';
 
-import { FMMessage, GenericAdirsEvents, OansControlEvents } from '@flybywiresim/fbw-sdk';
+import { FMMessage, GenericAdirsEvents, NXDataStore, OansControlEvents } from '@flybywiresim/fbw-sdk';
 
 import { clampAngle } from 'msfs-geo';
 import { BtvRunwayInfo } from './shared/BtvRunwayInfo';
@@ -160,6 +161,10 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
   );
 
   private showOans = Subject.create<boolean>(false);
+
+  private readonly lengthUnit = NXDataStore.getSetting('CONFIG_USING_METRIC_UNIT').map((v) =>
+    v ? UnitType.METER : UnitType.FOOT,
+  );
 
   onAfterRender(node: VNode) {
     super.onAfterRender(node);
@@ -381,7 +386,7 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
           </div>
           <div style={{ display: this.currentPageMode.map((it) => (it === EfisNdMode.PLAN ? 'block' : 'none')) }}>
             <svg class="nd-svg" viewBox="0 0 768 768" style="transform: rotateX(0deg);">
-              <BtvRunwayInfo bus={this.props.bus} />
+              <BtvRunwayInfo bus={this.props.bus} lengthUnit={this.lengthUnit} />
               <SpeedIndicator bus={this.props.bus} />
             </svg>
           </div>
@@ -568,7 +573,13 @@ class SpeedIndicator extends DisplayComponent<{ bus: EventBus }> {
     this.groundSpeedRegister.sub((data) => {
       const element = this.groundSpeedRef.instance;
 
-      element.textContent = data.isNormalOperation() ? Math.round(data.value).toString() : '';
+      if (data.isNormalOperation()) {
+        element.textContent = Math.min(Math.max(Math.round(data.value), 0), 999).toString();
+      } else if (data.isNoComputedData()) {
+        element.textContent = '---';
+      } else {
+        element.textContent = '';
+      }
     }, true);
 
     sub
@@ -579,7 +590,13 @@ class SpeedIndicator extends DisplayComponent<{ bus: EventBus }> {
     this.trueAirSpeedRegister.sub((data) => {
       const element = this.trueAirSpeedRef.instance;
 
-      element.textContent = data.isNormalOperation() ? Math.round(data.value).toString() : '';
+      if (data.isNormalOperation()) {
+        element.textContent = Math.min(Math.max(Math.round(data.value), 0), 999).toString();
+      } else if (data.isNoComputedData()) {
+        element.textContent = '---';
+      } else {
+        element.textContent = '';
+      }
     }, true);
   }
 

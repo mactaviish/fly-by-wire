@@ -120,6 +120,7 @@ class FmgcComputer final
     boolean_T Memory_PreviousInput_cu;
     boolean_T Memory_PreviousInput_hk;
     boolean_T Memory_PreviousInput_bo;
+    boolean_T Memory_PreviousInput_dh;
     boolean_T Memory_PreviousInput_ak;
     boolean_T Memory_PreviousInput_jb;
     boolean_T Memory_PreviousInput_hu;
@@ -145,6 +146,8 @@ class FmgcComputer final
     rtDW_MATLABFunction_FmgcComputer_f_T sf_MATLABFunction_pl4;
     rtDW_MATLABFunction_FmgcComputer_f_T sf_MATLABFunction_g0;
     rtDW_MATLABFunction_FmgcComputer_f_T sf_MATLABFunction_an;
+    rtDW_MATLABFunction_FmgcComputer_c_T sf_MATLABFunction_oo;
+    rtDW_MATLABFunction_FmgcComputer_c_T sf_MATLABFunction_o5;
     rtDW_MATLABFunction_FmgcComputer_c_T sf_MATLABFunction_mw;
     rtDW_MATLABFunction_FmgcComputer_c_T sf_MATLABFunction_itu;
     rtDW_MATLABFunction_FmgcComputer_c_T sf_MATLABFunction_abn;
@@ -636,12 +639,13 @@ class FmgcComputer final
     fmgc_approach_type EnumeratedConstant_Value_a;
     fmgc_approach_type EnumeratedConstant_Value_f;
     fmgc_des_submode EnumeratedConstant1_Value_i;
+    fmgc_des_submode EnumeratedConstant2_Value;
     fmgc_flight_phase EnumeratedConstant_Value_i;
     fmgc_flight_phase EnumeratedConstant_Value_ah;
     fmgc_flight_phase EnumeratedConstant1_Value_dg;
     fmgc_flight_phase EnumeratedConstant_Value_p;
     fmgc_flight_phase EnumeratedConstant1_Value_m;
-    fmgc_flight_phase EnumeratedConstant2_Value;
+    fmgc_flight_phase EnumeratedConstant2_Value_h;
     fmgc_flight_phase EnumeratedConstant1_Value_f;
     fmgc_flight_phase EnumeratedConstant2_Value_p;
     fmgc_flight_phase EnumeratedConstant3_Value;
@@ -775,12 +779,17 @@ class FmgcComputer final
     real32_T A429ValueOrDefault3_defaultValue_a;
     real32_T A429ValueOrDefault_defaultValue_mh;
     real32_T A429ValueOrDefault2_defaultValue_b;
+    real32_T A429ValueOrDefault4_defaultValue_ei;
+    real32_T A429ValueOrDefault3_defaultValue_ot;
+    real32_T A429ValueOrDefault1_defaultValue_ap;
+    real32_T A429ValueOrDefault2_defaultValue_k;
     real32_T A429ValueOrDefault3_defaultValue_h;
     real32_T A429ValueOrDefault4_defaultValue_c;
     real32_T A429ValueOrDefault5_defaultValue_j;
     real32_T A429ValueOrDefault2_defaultValue_m;
     real32_T A429ValueOrDefault1_defaultValue_i;
     real32_T A429ValueOrDefault3_defaultValue_cz;
+    real32_T A429ValueOrDefault1_defaultValue_n4;
     real32_T A429ValueOrDefault6_defaultValue_g;
     real32_T A429ValueOrDefault4_defaultValue_h;
     real32_T A429ValueOrDefault5_defaultValue_p;
@@ -794,7 +803,7 @@ class FmgcComputer final
     real32_T A429ValueOrDefault3_defaultValue_k;
     real32_T A429ValueOrDefault_defaultValue_hw;
     real32_T A429ValueOrDefault1_defaultValue_o2;
-    real32_T A429ValueOrDefault2_defaultValue_k;
+    real32_T A429ValueOrDefault2_defaultValue_kq;
     real32_T A429ValueOrDefault3_defaultValue_l;
     real32_T A429ValueOrDefault4_defaultValue_m;
     real32_T A429ValueOrDefault5_defaultValue_fk;
@@ -865,6 +874,7 @@ class FmgcComputer final
     boolean_T SRFlipFlop1_initial_condition_on;
     boolean_T SRFlipFlop_initial_condition_n1;
     boolean_T SRFlipFlop_initial_condition_e5;
+    boolean_T SRFlipFlop_initial_condition_iy;
     boolean_T SRFlipFlop_initial_condition_er;
     boolean_T SRFlipFlop1_initial_condition_d;
     boolean_T SRFlipFlop_initial_condition_nm;
@@ -1001,6 +1011,8 @@ class FmgcComputer final
     boolean_T PulseNode6_isRisingEdge_k;
     boolean_T PulseNode7_isRisingEdge_c;
     boolean_T PulseNode_isRisingEdge_c2;
+    boolean_T PulseNode1_isRisingEdge_dz;
+    boolean_T PulseNode2_isRisingEdge_m;
     boolean_T ConfirmNode1_isRisingEdge_i;
     boolean_T ConfirmNode2_isRisingEdge_i;
     boolean_T ConfirmNode_isRisingEdge_dh;
@@ -1015,6 +1027,7 @@ class FmgcComputer final
     int8_T CompareToConstant_const_b;
     int8_T CompareToConstant_const_cq;
     int8_T CompareToConstant_const_ja;
+    int8_T CompareToConstant_const_d4;
     fmgc_outputs out_Y0;
     base_fmgc_logic_outputs Constant1_Value;
     base_fmgc_bus_outputs Constant4_Value;
@@ -1036,10 +1049,17 @@ class FmgcComputer final
     real_T Y_Y0_i;
     real_T Y_Y0_h;
     real_T Y_Y0_g;
+    real_T Constant_Value_b;
+    real_T Gain1_Gain;
+    real_T Gain_Gain_o;
+    real_T Constant3_Value;
+    real_T Constant_Value_g;
+    real_T Gain1_Gain_m;
+    real_T Gain_Gain_on;
     real_T Y_Y0_c;
     real_T Bias_Bias;
     real_T Gain_Gain_h;
-    real_T Gain1_Gain;
+    real_T Gain1_Gain_n;
     real_T Bias_Bias_p;
     real_T Gain2_Gain;
     real_T Constant_Value_i;
@@ -1074,6 +1094,7 @@ class FmgcComputer final
     real32_T uDLookupTable_tableData[7];
     real32_T uDLookupTable_bp01Data[7];
     real32_T Gain_Gain_f;
+    real32_T Bias_Bias_j;
     real32_T Y_Y0_j;
     real32_T Y_Y0_d;
     real32_T Bias_Bias_e;
@@ -1143,6 +1164,7 @@ class FmgcComputer final
     boolean_T Logic_table_ds[16];
     boolean_T Delay_InitialCondition_a;
     boolean_T Logic_table_ap[16];
+    boolean_T Logic_table_gr[16];
     boolean_T Logic_table_am[16];
     boolean_T Logic_table_lwo[16];
     boolean_T Logic_table_lm[16];
@@ -1154,7 +1176,7 @@ class FmgcComputer final
     boolean_T Constant_Value_m5;
     boolean_T Constant1_Value_i5;
     boolean_T Constant10_Value;
-    boolean_T Constant3_Value;
+    boolean_T Constant3_Value_m;
     boolean_T Constant4_Value_g;
     boolean_T Constant5_Value;
     boolean_T Constant6_Value;

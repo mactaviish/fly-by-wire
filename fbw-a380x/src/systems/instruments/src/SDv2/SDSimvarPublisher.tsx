@@ -44,6 +44,7 @@ export type BaseSDSimvars = AdirsSimVars &
     afdx_14_14_reachable: boolean;
     afdx_4_3_reachable: boolean;
     afdx_14_13_reachable: boolean;
+    lgciu1LeftGearCompressed: boolean;
   };
 
 type IndexedTopics =
@@ -107,6 +108,7 @@ export class SDSimvarPublisher extends UpdatableSimVarPublisher<SDSimvars> {
     ['afdx_14_14_reachable', { name: 'L:A32NX_AFDX_14_14_REACHABLE', type: SimVarValueType.Bool }],
     ['afdx_4_3_reachable', { name: 'L:A32NX_AFDX_4_3_REACHABLE', type: SimVarValueType.Bool }],
     ['afdx_14_13_reachable', { name: 'L:A32NX_AFDX_14_13_REACHABLE', type: SimVarValueType.Bool }],
+    ['lgciu1LeftGearCompressed', { name: 'L:A32NX_LGCIU_1_LEFT_GEAR_COMPRESSED', type: SimVarValueType.Bool }],
   ]);
 
   public constructor(bus: EventBus) {

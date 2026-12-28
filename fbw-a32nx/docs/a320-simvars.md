@@ -33,6 +33,7 @@
       - [ARINC429 Output Bus](#arinc429-output-bus-1)
       - [Hardwired Discretes](#hardwired-discretes)
   - [Landing Gear (ATA 32)](#landing-gear-ata-32)
+  - [Lighting (ATA 33)](#lighting-ata-33)
   - [ATC (ATA 34)](#atc-ata-34)
   - [Radio Altimeter (ATA 34)](#radio-altimeter-ata-34)
   - [GPWS / TAWS (ATA 34)](#gpws--taws-ata-34)
@@ -296,11 +297,6 @@
     - Bool
     - True when the FWC decides that flight phase inhibits should be overridden (and ignored)
 
-- A32NX_SPEEDS_VS
-    - Number
-    - Current config stall speed
-    - is mach corrected
-
 - A32NX_SPEEDS_VLS
     - Number
     - Current config minimum selectable speed
@@ -319,23 +315,13 @@
     - Green Dot speed (clean config or O)
     - is mach corrected
 
-- A32NX_SPEEDS_LANDING_CONF3
+- A32NX_FM_LANDING_CONF3
     - Bool
-    - True if FLAPS 3 is selected in perf page
-
-- A32NX_SPEEDS_TO_CONF
-    - Number
-    - Flaps config for TakeOff, 1, 2 or 3
-
-- A32NX_SPEEDS_VLS_APP
-    - Number
-    - vls calculated for config full whether A32NX_VSPEEDS_LANDING_CONF3 or not
-    - is mach corrected
+    - True if CONF 3 is selected in the performance approach page.
 
 - A32NX_SPEEDS_VAPP
-    - Number
-    - vapp calculated for config full whether A32NX_VSPEEDS_LANDING_CONF3 or not
-    - is mach corrected
+    - Number (Knots)
+    - The VAPP pilot entry if it exists or the VAPP calculated by the FMS.
 
 - A32NX_APU_EGT_CAUTION
     - `Arinc429Word<Celsius>`
@@ -1147,6 +1133,22 @@
     - Percent
     - Indicates the angle of the right slats out of 27 degrees
 
+- A32NX_LEFT_FLAPS_ANIMATION_POSITION
+    - Number
+    - Provides the animation position for left flaps. It is a percentage of the FPPU position.
+
+- A32NX_RIGHT_FLAPS_ANIMATION_POSITION
+    - Number
+    - Provides the animation position for right flaps. It is a percentage of the FPPU position.
+
+- A32NX_LEFT_SLATS_ANIMATION_POSITION
+    - Number
+    - Provides the animation position for left slats. It is a percentage of the FPPU position.
+
+- A32NX_RIGHT_SLATS_ANIMATION_POSITION
+    - Number
+    - Provides the animation position for right slats. It is a percentage of the FPPU position.
+
 - A32NX_{side}_FLAPS_{number}_ANGLE
     - Degrees
     - The actual angle of the flaps
@@ -1189,6 +1191,20 @@
     - Degrees
     - The angle of the flaps FPPU synchro
 
+- A32NX_{side}_FLAPS_APPU_ANGLE
+    - Degrees
+    - The APPU synchro angle of the flaps on the wing
+    - Side
+        - LEFT
+        - RIGHT
+
+- A32NX_{side}_FLAPS_WTB_ACTIVE
+    - Boolean
+    - The WTB has been triggered and is holding the flaps in position
+    - Side
+        - LEFT
+        - RIGHT
+
 - A32NX_SLATS_IPPU_ANGLE
     - Degrees
     - The angle of the slats IPPU synchro
@@ -1196,6 +1212,20 @@
 - A32NX_SLATS_FPPU_ANGLE
     - Degrees
     - The angle of the slats FPPU synchro
+
+- A32NX_{side}_SLATS_APPU_ANGLE
+    - Degrees
+    - The APPU synchro angle of the slats on the wing
+    - Side
+        - LEFT
+        - RIGHT
+
+- A32NX_{side}_SLATS_WTB_ACTIVE
+    - Boolean
+    - The WTB has been triggered and is holding the slats in position
+    - Side
+        - LEFT
+        - RIGHT
 
 - A32NX_IS_FLAPS_MOVING
     - Boolean
@@ -2073,6 +2103,14 @@ In the variables below, {number} should be replaced with one item in the set: { 
     - Indicates the preselect mach value, -1 if no value is preselected
     - Internal to FM/FG communication, other avionics should use the FG bus var
 
+- A32NX_SPEEDS_MANAGED_PFD
+    - Number
+    - The managed speed target requested by the FMS in knots. 0 if invalid
+
+- A32NX_FM_MACH_MODE_REQUESTED
+    - Boolean
+    - If mach mode is requested by the FMS. If false, speed mode is requested.
+
 ## Autothrust System
 
 - A32NX_3D_THROTTLE_LEVER_POSITION_{index}
@@ -2279,6 +2317,16 @@ In the variables below, {number} should be replaced with one item in the set: { 
 - A32NX_FADEC_IGNITER_B_ACTIVE_ENG{index}
     - Boolean
     - State of igniter B on engine {index}
+
+- A32NX_ECU_{index}_STATUS_WORD_3
+    - Arinc429<Discrete>
+    - FADEC/ECU status word 3 for engine {index}
+      | Bit | Description |
+      |:---:|:------------|
+      | 22  | TOGA thrust limit active |
+      | 23  | FLEX thrust limit active |
+      | 24  | MCT thrust limit active |
+      | 25  | CLB thrust limit active |
 
 - A32NX_FUEL_USED:{index}
     - Number (Kg)
@@ -3018,7 +3066,7 @@ In the variables below, {number} should be replaced with one item in the set: { 
 
 - `L:A32NX_FM{number}_ACC_ALT`
     - ARINC429<number> (feet MSL)
-    - The acceleration altitude
+    - The acceleration altitude during the preflight and takeoff phases. The missed approach acceleration altitude during the go around phase.
     - {number}
         - 1 - captain's side FMGC
         - 2 - f/o's side FMGC
@@ -3074,7 +3122,7 @@ In the variables below, {number} should be replaced with one item in the set: { 
 
 - `L:A32NX_FM{number}_EO_ACC_ALT`
     - ARINC429<number> (feet MSL)
-    - The engine out acceleration altitude
+    - The engine out acceleration altitude during preflight and takeoff phases. The missed engine out acceleration altitude during the go around phase.
     - {number}
         - 1 - captain's side FMGC
         - 2 - f/o's side FMGC
@@ -3097,27 +3145,6 @@ In the variables below, {number} should be replaced with one item in the set: { 
         - 1 - captain's side FMGC
         - 2 - f/o's side FMGC
 
-- `L:A32NX_FM{number}_MISSED_ACC_ALT`
-    - ARINC429<number> (feet MSL)
-    - The missed approach acceleration altitude
-    - {number}
-        - 1 - captain's side FMGC
-        - 2 - f/o's side FMGC
-
-- `L:A32NX_FM{number}_MISSED_EO_ACC_ALT`
-    - ARINC429<number> (feet MSL)
-    - The missed approach engine out acceleration altitude
-    - {number}
-        - 1 - captain's side FMGC
-        - 2 - f/o's side FMGC
-
-- `L:A32NX_FM{number}_MISSED_THR_RED_ALT`
-    - ARINC429<number> (feet MSL)
-    - The missed approach thrust reduction altitude
-    - {number}
-        - 1 - captain's side FMGC
-        - 2 - f/o's side FMGC
-
 - `L:A32NX_FM{number}_NAV_DISCRETE`
     - Arinc429<Discrete>
     - {number}
@@ -3134,7 +3161,7 @@ In the variables below, {number} should be replaced with one item in the set: { 
 
 - `L:A32NX_FM{number}_THR_RED_ALT`
     - ARINC429<number> (feet MSL)
-    - The thrust reduction altitude
+    - The thrust reduction altitude during the preflight and takeoff phases. The missed thrust reduction altitude during the go around phase.
     - {number}
         - 1 - captain's side FMGC
         - 2 - f/o's side FMGC
@@ -3159,6 +3186,10 @@ In the variables below, {number} should be replaced with one item in the set: { 
     - {number}
         - 1 - captain's side FMGC
         - 2 - f/o's side FMGC
+
+- `L:A32NX_FM_APPROACH_HEADWIND_COMPONENT`
+    - Arinc429<number> (knots)
+    - The calculated headwind component by the fms based on the inserted wind on the PERF APPR page.
 
 ### Flight Control Unit (FCU)
 
@@ -3493,9 +3524,35 @@ In the variables below, {number} should be replaced with one item in the set: { 
 
 ## Flaps / Slats (ATA 27)
 
+- A32NX_SFCC_{number}_SLAT_FLAP_COMPONENT_STATUS_WORD
+    - {number} is 1 or 2
+    - Slat/Flap component status discrete word of the SFCC bus output (label 045)
+    - Arinc429<Discrete>
+    - | Bit |            Description            |
+      |:---:|:---------------------------------:|
+      | 11  | Slat Data Valid                   |
+      | 12  | Slat WTB Solenoid Fail            |
+      | 13  | Spare                             |
+      | 14  | Slat Half Speed                   |
+      | 15  | Slat Channel no ADIRU Data        |
+      | 16  | Flap LH Attachment Sensor Fail    |
+      | 17  | Slat no x-link                    |
+      | 18  | Slat WTB Power Loss               |
+      | 19  | Flap RH Attachment Sensor Fail    |
+      | 20  | Flap Data Valid                   |
+      | 21  | Flap WTB Solenoid Fail            |
+      | 22  | Flap Attachment Sensor Fail       |
+      | 23  | Flap Half Speed                   |
+      | 24  | Flap Channel no ADIRU Data        |
+      | 25  | Flap Channel no LGCIU Data        |
+      | 26  | Flap no x-link                    |
+      | 27  | Flap WTB Power Loss               |
+      | 28  | Flap Auto-retract Failed          |
+      | 29  | Flap Auto-retract Engaged         |
+
 - A32NX_SFCC_{number}_SLAT_FLAP_SYSTEM_STATUS_WORD
     - {number} is 1 or 2
-    - Slat/Flap system status discrete word of the SFCC bus output
+    - Slat/Flap system status discrete word of the SFCC bus output (label 046)
     - Arinc429<Discrete>
     - | Bit |            Description            |
       |:---:|:---------------------------------:|
@@ -3521,7 +3578,7 @@ In the variables below, {number} should be replaced with one item in the set: { 
 
 - A32NX_SFCC_{number}_SLAT_FLAP_ACTUAL_POSITION_WORD
     - {number} is 1 or 2
-    - Slat/Flap actual position discrete word of the SFCC bus output
+    - Slat/Flap actual position discrete word of the SFCC bus output (label 047)
     - Arinc429<Discrete>
     - | Bit |                Description               |
       |:---:|:----------------------------------------:|
@@ -3997,6 +4054,34 @@ Use the `A32NXDisplayManagementPublisher` for these in A32NX code.
    - Right DMC IRS 3 discrete word. Raw ARINC word.
    - Same as `L:A32NX_DMC_IR_1_DISCRETE_WORD_LEFT`.
 
+- `L:A32NX_DMC_DISCRETE_WORD_272_LEFT`
+   - The left DMC discrete word 272. Raw ARINC word.
+   - Arinc429<Discrete>
+     | Bit |            Description            |
+     |:---:|:---------------------------------:|
+     |     | ADIRU used for ADR                |
+     |     | ADR1 ADR2 ADR3                    |
+     | 13  | 1    0    1                       |
+     | 14  | 0    1    1                       |
+
+- `L:A32NX_DMC_DISCRETE_WORD_272_RIGHT`
+   - The right DMC discrete word 272. Raw ARINC word.
+   - Same as `L:A32NX_DMC_DISCRETE_WORD_272_LEFT`.
+
+- `L:A32NX_DMC_DISCRETE_WORD_276_LEFT`
+   - The left DMC discrete word 276. Raw ARINC word.
+   - Arinc429<Discrete>
+     | Bit |            Description            |
+     |:---:|:---------------------------------:|
+     | 19  | INHG selected on CAPT side        |
+
+- `L:A32NX_DMC_DISCRETE_WORD_276_RIGHT`
+   - The right DMC discrete word 276. Raw ARINC word.
+   - Arinc429<Discrete>
+     | Bit |            Description            |
+     |:---:|:---------------------------------:|
+     | 19  | INHG selected on F/O side         |
+
 - `L:A32NX_DMC_DISCRETE_WORD_350_LEFT`
    - The left DMC discrete word. Raw ARINC word.
      | Bit |            Description            |
@@ -4010,6 +4095,14 @@ Use the `A32NXDisplayManagementPublisher` for these in A32NX code.
      |:---:|:---------------------------------:|
      | 11  | STD baro mode                     |
      | 12  | QNH baro mode                     |
+
+- `L:A32NX_DMC_BARO_CORRECTION_LEFT`
+  - Left DMC BCD word 222, baro correction CAPT side. Raw ARINC word.
+  - Arinc429Word<hPa>
+
+- `L:A32NX_DMC_BARO_CORRECTION_RIGHT`
+  - Right DMC BCD word 223, baro correction F/O side. Raw ARINC word.
+  - Arinc429Word<hPa>
 
 - `L:A32NX_DMC_ALTITUDE_LEFT`
   - The left DMC displayed altitude feedback. Raw ARINC word.
@@ -4034,6 +4127,28 @@ Use the `A32NXDisplayManagementPublisher` for these in A32NX code.
 - `L:A32NX_DMC_IR_3_PITCH_ANGLE_RIGHT`
   - Right DMC copy of IR3 pitch angle.
   - Arinc429Word<Degrees>
+
+- `L:A32NX_DMC_DH_LEFT`
+  - Left DMC copy of the FM radio minimum
+  - Arinc429Word<Feet>
+
+- `L:A32NX_DMC_DH_RIGHT`
+  - Right DMC copy of the FM radio minimum
+  - Arinc429Word<Feet>
+
+- `L:A32NX_DMC_DISCRETE_WORD_270_LEFT`
+  - The Left DMC discrete word. Raw ARINC word.
+     | Bit |            Description            |
+     |:---:|:---------------------------------:|
+     | 20  | Altitude less than hundred feet above baro minimum |
+     | 21  | Altitude below baro minimum |
+
+- `L:A32NX_DMC_DISCRETE_WORD_270_RIGHT`
+  - The Right DMC discrete word. Raw ARINC word.
+     | Bit |            Description            |
+     |:---:|:---------------------------------:|
+     | 20  | Altitude less than hundred feet above baro minimum |
+     | 21  | Altitude below baro minimum |
 
 
 ### ECP
@@ -4163,6 +4278,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
       | 13  | LH gear shock absorber compressed (Don't treat GND PWR connected as on ground)      |
       | 14  | RH gear shock absorber compressed (Don't treat GND PWR connected as on ground)      |
       | 15  | LH & RH gear downlocked                                                             |
+      | 29  | Control fault                                                                       |
 
 
 - A32NX_LGCIU_{number}_DISCRETE_WORD_3
@@ -4194,6 +4310,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
       | 22  | LH flap attachment sensor valid     |
       | 25  | RH flap attachment failure detected |
       | 26  | RH flap attachment sensor valid     |
+      | 29  | SYS fault                           |
 
 - A32NX_LGCIU_{number}_{gear}_GEAR_COMPRESSED
     - Indicates if the shock absorber is compressed (not fully extended)
@@ -4260,6 +4377,17 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 - A32NX_GEAR_HANDLE_HITS_LOCK_SOUND
     - Indicates that gear lever just hit the baulk lock mechanism
     - Boolean
+
+## Lighting (ATA 33)
+
+- `L:A32NX_LIGHTS_NAV_LOGO`
+  - The state of the NAV/LOGO LT switch.
+  - Enum
+    | Mode     | Value |
+    |----------|-------|
+    | Off      | 0     |
+    | System 1 | 1     |
+    | System 2 | 2     |
 
 ## ATC (ATA 34)
 
@@ -4460,24 +4588,16 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
     - Boolean
     - Indicates whether the GPWS LDG FLAP 3 pushbutton is ON
 
-- A32NX_GPWS_GROUND_STATE
-    - Boolean
-    - Indicates whether the GPWS is in ground vs airborne mode
-
-- A32NX_GPWS_APPROACH_STATE
-    - Boolean
-    - Indicates whether the GPWS is in Approach vs Takeoff mode
-
 ## ROW / ROP / OANS (ATA 34)
 
 - A32NX_ROW_ROP_WORD_1
-    - Data word for ROW and ROP functions. Used for displaying alerts on the PFD.
+    - Data word for ROW and ROP functions. Used for displaying alerts on the PFD and generating warnings on the FWC.
     - Arinc429<Discrete>
     - | Bit |            Description            |
       |:---:|:---------------------------------:|
-      | 11  | ROW/ROP operative                 |
-      | 12  | ROP: Active with autobrake        |
-      | 13  | ROP: Active with manual braking   |
+      | 11  | BRAKE MAX BRAKING Requested       |
+      | 12  | SET MAX REVERSE Requested         |
+      | 13  | KEEP MAX REVERSE Requested        |
       | 14  | ROW Wet: Runway too short         |
       | 15  | ROW Dry: Runway too short         |
 
@@ -4545,6 +4665,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_EFIS_{side}_NAVAID_{1|2}_MODE
     - Enum
+    - Deprecated
     - Provides the selected NAVAIDs for display on the EFIS
       Value | Meaning
       --- | ---
@@ -4557,6 +4678,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_EFIS_{side}_ND_MODE
     - Enum
+    - Deprecated
     - Provides the selected navigation display mode for the EFIS
       Value | Meaning
       --- | ---
@@ -4571,6 +4693,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_EFIS_{side}_ND_RANGE
     - Enum
+    - Deprecated
     - Provides the selected navigation display range for the EFIS
       Value | Meaning
       --- | ---
@@ -4586,6 +4709,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_EFIS_{side}_OPTION
     - Flags
+    - Deprecated
     - Provides a bitmask of the selected EFIS option/overlays
       Value | Meaning
       --- | ---
@@ -4601,15 +4725,18 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_TRK_FPA_MODE_ACTIVE
     - Bool
+    - Deprecated
     - True if TRK/FPA mode is active
 
 - A32NX_AUTOPILOT_HEADING_SELECTED
     - Number (Degrees)
+    - Deprecated
     - Indicates the selected heading on the FCU, instantly updated
     - In case of managed heading mode, the value is -1
 
 - A32NX_FCU_ALT_MANAGED
     - Boolean
+    - Deprecated
     - Indicates if managed altitude mode is active (dot)
       State | Value
       --- | ---
@@ -4618,6 +4745,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FCU_VS_MANAGED
     - Boolean
+    - Deprecated
     - Indicates if managed VS/FPA mode is active
       State | Value
       --- | ---
@@ -4626,10 +4754,12 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_AUTOPILOT_NOSEWHEEL_DEMAND
     - Percent over 100
+    - Deprecated
     - Steering demand from autopilot to BSCU [-1;1] -1 left, 0 middle
 
 - A32NX_FMA_LATERAL_MODE
     - Enum
+    - Deprecated
     - Indicates **engaged** lateral mode of the Flight Director / Autopilot
       Mode | Value
       --- | ---
@@ -4648,6 +4778,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FMA_LATERAL_ARMED
     - Bitmask
+    - Deprecated
     - Indicates **armed** lateral mode of the Flight Director / Autopilot
       Mode | Bit
       --- | ---
@@ -4656,6 +4787,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FMA_VERTICAL_MODE
     - Enum
+    - Deprecated
     - Indicates **engaged** vertical mode of the Flight Director / Autopilot
       Mode | Value
       --- | ---
@@ -4682,6 +4814,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FMA_VERTICAL_ARMED
     - Bitmask
+    - Deprecated
     - Indicates **armed** vertical mode of the Flight Director / Autopilot
       Mode | Bit
       --- | ---
@@ -4695,6 +4828,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FMA_EXPEDITE_MODE
     - Boolean
+    - Deprecated
     - Indicates if expedite mode is engaged
       State | Value
       --- | ---
@@ -4703,6 +4837,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_AUTOPILOT_AUTOLAND_WARNING
     - Boolean
+    - Deprecated
     - Indicates if Autoland warning light is illuminated
     - Possible values:
       State | Value
@@ -4712,6 +4847,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_AUTOPILOT_ACTIVE
     - Boolean
+    - Deprecated
     - Indicates if any Autopilot is engaged
     - Possible values:
       State | Value
@@ -4721,6 +4857,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_AUTOPILOT_{index}_ACTIVE
     - Boolean
+    - Deprecated
     - Indicates if Autopilot {index} is enaged, first Autopilot has the index 1
     - Possible values:
       State | Value
@@ -4730,11 +4867,13 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_AUTOPILOT_H_DOT_RADIO
     - Number (Feet per minute)
+    - Deprecated
     - Indicates the current estimated vertical speed relative to the runway
     - Important: the signal is only usable above the runway and is not to be used elsewhere
 
 - A32NX_AUTOTHRUST_STATUS
     - Enum
+    - Deprecated
     - Indicates the current status of the ATHR system
       Mode | Value
       --- | ---
@@ -4744,28 +4883,44 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_AUTOTHRUST_MODE
     - Enum
+    - Deprecated
     - Indicates the current thrust mode of the ATHR system
       Mode | Value
       --- | ---
       NONE | 0
+      MAN_TOGA | 1
+      MAN_FLEX | 3
+      MAN_MCT | 5
+      MAN_THR | 6
+      SPEED | 7
+      MACH | 8
+      THR_MCT | 9
+      THR_CLB | 10
+      THR_LVR | 11
+      THR_IDLE | 12
       A_FLOOR | 13
+      TOGA_LK | 14
 
 - A32NX_AUTOPILOT_SPEED_SELECTED
     - SPEED mode: 100 to 399 (knots)
     - MACH mode: 0.10 to 0.99 (M)
+    - Deprecated
     - Indicates the selected speed on the FCU, instantly updated
     - In case of managed speed mode, the value is -1
 
 - A32NX_AUTOPILOT_FPA_SELECTED
     - Number (Degrees)
+    - Deprecated
     - Indicates the selected FPA on the FCU, instantly updated
 
 - A32NX_AUTOPILOT_VS_SELECTED
     - Number (Feet per minute)
+    - Deprecated
     - Indicates the selected V/S on the FCU, instantly updated
 
 - A32NX_FCU_SPD_MANAGED_DASHES
     - Boolean
+    - Deprecated
     - Indicates if managed speed/mach mode is active and a numerical value is not displayed
       State | Value
       --- | ---
@@ -4774,6 +4929,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FCU_SPD_MANAGED_DOT
     - Boolean
+    - Deprecated
     - Indicates if managed speed/mach mode is active
       State | Value
       --- | ---
@@ -4782,6 +4938,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FCU_HDG_MANAGED_DASHES
     - Boolean
+    - Deprecated
     - Indicates if managed heading mode is active and a numerical value is not displayed
       State | Value
       --- | ---
@@ -4790,6 +4947,7 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_FCU_HDG_MANAGED_DOT
     - Boolean
+    - Deprecated
     - Indicates if managed heading mode is active or armed
       State | Value
       --- | ---
@@ -4798,8 +4956,11 @@ Use the `A32NXEcpBusPublisher` and `A32NXEcpBusEvents` for these in A32NX code.
 
 - A32NX_AUTOTHRUST_MODE_MESSAGE
     - Enum
+    - Deprecated
     - Indicates ATHR related message to be displayed on the PFD
       Mode | Value
       --- | ---
       NONE | 0
       LVR_CLB | 3
+      LVR_MCT | 4
+      LVR_ASYM | 5

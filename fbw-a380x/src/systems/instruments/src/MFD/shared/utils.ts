@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0
 
 import { Approach, ApproachType } from '@flybywiresim/fbw-sdk';
-import { DateTimeFormatter } from '@microsoft/msfs-sdk';
+import { FlightPlanLeg, FlightPlanLegFlags } from '@fmgc/flightplanning/legs/FlightPlanLeg';
+import { ReadonlyFlightPlanElement } from '@fmgc/flightplanning/legs/ReadonlyFlightPlanLeg';
+import { BitFlags, DateTimeFormatter } from '@microsoft/msfs-sdk';
+import { FmcServiceInterface } from '../FMC/FmcServiceInterface';
+import { NXSystemMessages } from './NXSystemMessages';
 
 export function getEtaFromUtcOrPresent(seconds: number | null | undefined, fromPresent: boolean) {
   if (seconds === null || seconds === undefined) {
@@ -15,19 +19,6 @@ export function getEtaFromUtcOrPresent(seconds: number | null | undefined, fromP
   const secondsEta = fromPresent ? seconds : seconds + SimVar.GetGlobalVarValue('ZULU TIME', 'seconds');
   const eta = new Date(secondsEta * 1000);
   return `${eta.getUTCHours().toString().padStart(2, '0')}:${eta.getUTCMinutes().toString().padStart(2, '0')}`;
-}
-
-export function secondsToHHmmString(seconds: number) {
-  const minutesTotal = seconds / 60;
-  const hours = Math.abs(Math.floor(minutesTotal / 60))
-    .toFixed(0)
-    .toString()
-    .padStart(2, '0');
-  const minutes = Math.abs(minutesTotal % 60)
-    .toFixed(0)
-    .toString()
-    .padStart(2, '0');
-  return `${hours}:${minutes}`;
 }
 
 const approachTypeNames: Record<ApproachType, string> = {
@@ -62,10 +53,13 @@ export function getApproachName(approach: Approach, withRnpSuffix = true): strin
   return `${approachTypeNames[approach.type]}${approach.runwayIdent.substring(4)}${approachSuffix}${arSuffix}`;
 }
 
+export const hhmmFormatter = DateTimeFormatter.create('{HH}:{mm}', { nanString: '--:--' });
 export const noPositionAvailableText = '--°--.--/---°--.--';
-
 export const showReturnButtonUriExtra = 'withReturn';
-
+export const fmsActivePagePrefix = 'fms/active/';
+export const fmsSec1PagePrefix = 'fms/sec1/';
+export const fmsSec2PagePrefix = 'fms/sec2/';
+export const fmsSec3PagePrefix = 'fms/sec3/';
 export const flightPlanUriPage = 'f-pln';
 export const lateralRevisionHoldPage = 'f-pln-hold';
 export const dataStatusUri = 'fms/data/status';
@@ -77,12 +71,24 @@ export const lateralRevisionPage = 'f-pln-lat-rev';
 export const departurePage = 'f-pln-departure';
 export const arrivalPage = 'f-pln-arrival';
 export const airwaysPage = 'f-pln-airways';
-
 export const secIndexPageUri = 'fms/sec/index';
-export const activeFlightPlanPageUri = 'fms/active/' + flightPlanUriPage;
-export const activeFlightPlanFuelAndLoadUri = 'fms/active/' + fuelAndLoadPage;
-export const activeFlightPlanHoldUri = 'fms/active/' + lateralRevisionHoldPage;
-export const fixInfoUri = 'fms/active/f-pln-fix-info';
-export const dirToUri = 'fms/active/f-pln-direct-to';
+export const windPage = 'wind';
+export const activeFlightPlanPageUri = fmsActivePagePrefix + flightPlanUriPage;
+export const activeFlightPlanFuelAndLoadUri = fmsActivePagePrefix + fuelAndLoadPage;
+export const activeFlightPlanHoldUri = fmsActivePagePrefix + lateralRevisionHoldPage;
+export const fixInfoUri = fmsActivePagePrefix + 'f-pln-fix-info';
+export const dirToUri = fmsActivePagePrefix + 'f-pln-direct-to';
 
-export const hhmmFormatter = DateTimeFormatter.create('{HH}:{mm}', { nanString: '--:--' });
+/** Adds ENTRY NOT IN LIST scratchpad message. */
+export function onEntryNotInList(fmc: FmcServiceInterface): void {
+  fmc.master.addMessageToQueue(NXSystemMessages.EntryNotInList, undefined, undefined);
+}
+
+export function isConstraintRevisionAllowed(leg: ReadonlyFlightPlanElement) {
+  return (
+    leg instanceof FlightPlanLeg &&
+    !leg.isRunway() &&
+    leg.isXF() &&
+    !BitFlags.isAny(leg.flags, FlightPlanLegFlags.DirectToTurningPoint)
+  );
+}

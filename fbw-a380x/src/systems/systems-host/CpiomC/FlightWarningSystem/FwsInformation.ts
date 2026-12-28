@@ -4,7 +4,7 @@
 
 import { MappedSubject, SubscribableMapFunctions, Subscription } from '@microsoft/msfs-sdk';
 import { EcamInfos } from '../../../instruments/src/MsfsAvionicsCommon/EcamMessages';
-import { FwsCore, FwsSuppressableItem } from 'systems-host/CpiomC/FlightWarningSystem/FwsCore';
+import { FwsCore, FwsSuppressableItem } from './FwsCore';
 
 export interface FwsInfoItem extends FwsSuppressableItem {}
 
@@ -39,8 +39,7 @@ export class FwsInformation {
       simVarIsActive: MappedSubject.create(
         SubscribableMapFunctions.and(),
         this.fws.directLawCondition,
-        this.fws.allPrimFailed,
-        this.fws.allSecFaultCondition,
+        this.fws.bcmActive,
       ),
     },
     270200004: {

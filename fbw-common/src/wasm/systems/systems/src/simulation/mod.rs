@@ -2,7 +2,7 @@ use std::time::Duration;
 
 mod update_context;
 use crate::electrical::{ElectricalElementIdentifier, ElectricalElementIdentifierProvider};
-use crate::shared::{from_bool, ElectricalBusType};
+use crate::shared::{fallback_on_unexpected_discrete, from_bool, ElectricalBusType};
 use crate::{
     electrical::Electricity,
     failures::FailureType,
@@ -36,6 +36,7 @@ pub trait SimulatorReaderWriter {
 
 pub trait VariableRegistry {
     fn get(&mut self, name: String) -> VariableIdentifier;
+    fn get_unprefixed(&mut self, name: String) -> VariableIdentifier;
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
@@ -127,6 +128,10 @@ impl<'a> InitContext<'a> {
 
     pub fn get_identifier(&mut self, name: String) -> VariableIdentifier {
         self.registry.get(name)
+    }
+
+    pub fn get_unprefixed_identifier(&mut self, name: String) -> VariableIdentifier {
+        self.registry.get_unprefixed(name)
     }
 
     pub fn start_state(&self) -> StartState {
@@ -415,6 +420,10 @@ impl<T: Aircraft> Simulation<T> {
     /// #     fn get(&mut self, name: String) -> VariableIdentifier {
     /// #         Default::default()
     /// #     }
+    /// #
+    /// #     fn get_unprefixed(&mut self, _: String) -> VariableIdentifier {
+    /// #         VariableIdentifier::default()
+    /// #     }
     /// # }
     /// let mut registry = MyVariableRegistry::new();
     /// let mut simulation = Simulation::new(Default::default(), MyAircraft::new, &mut registry);
@@ -529,6 +538,23 @@ impl SimulationElementVisitor for SimulationToSimulatorVisitor<'_> {
 
 pub trait Reader {
     fn read_f64(&mut self, identifier: &VariableIdentifier) -> f64;
+
+    fn read_discrete_or_fallback<T>(
+        &mut self,
+        identifier: &VariableIdentifier,
+        context: &'static str,
+        fallback: T,
+    ) -> T
+    where
+        Self: Sized + Read<Result<T, <T as TryFrom<f64>>::Error>>,
+        T: Copy + std::fmt::Debug + TryFrom<f64>,
+        <T as TryFrom<f64>>::Error: Copy + Into<u64>,
+    {
+        let value: Result<T, _> = self.read(identifier);
+        value.unwrap_or_else(|unexpected| {
+            fallback_on_unexpected_discrete(context, unexpected.into(), fallback)
+        })
+    }
 }
 
 /// Reads data from the simulator into the aircraft system simulation.
@@ -840,8 +866,10 @@ impl<T: Writer> Write<Duration> for T {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use more_asserts::*;
     use rstest::rstest;
+
+    use super::*;
 
     mod start_state {
         use super::*;
@@ -880,7 +908,7 @@ mod tests {
 
         #[test]
         fn includes_partial_ord_operators() {
-            assert!(StartState::Climb < StartState::Cruise);
+            assert_lt!(StartState::Climb, StartState::Cruise);
         }
 
         #[test]

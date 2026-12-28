@@ -16,45 +16,49 @@ import {
 } from '@fmgc/flightphase/Phase';
 import { Arinc429Word, ConfirmationNode } from '@flybywiresim/fbw-sdk';
 import { VerticalMode } from '@shared/autopilot';
-import { FmgcFlightPhase, isAllEngineOn, isAnEngineOn, isOnGround, isReady, isSlewActive } from '@shared/flightphase';
+import { FmgcFlightPhase, isAnEngineOn, isOnGround, isReady, isSlewActive } from '@shared/flightphase';
 import { ConsumerValue, EventBus, GameStateProvider, SimVarValueType, Subject, Wait } from '@microsoft/msfs-sdk';
 import { NavigationEvents } from '@fmgc/navigation/Navigation';
+import { EngineOutEvents } from '../events/EngineOutEvents';
 
 export interface FlightPhaseManagerEvents {
   /** The FMGC flight phase. */
   fmgc_flight_phase: FmgcFlightPhase;
 }
 
-function canInitiateDes(distanceToDestination: number): boolean {
+function canInitiateDes(distanceToDestination: number, hasStepDescent: boolean): boolean {
   const fl = Math.round(Simplane.getAltitude() / 100);
   const fcuSelFl = Simplane.getAutoPilotDisplayedAltitudeLockValue('feet') / 100;
   const cruiseFl = SimVar.GetSimVarValue('L:A32NX_AIRLINER_CRUISE_ALTITUDE', 'number') / 100;
 
   // Can initiate descent? OR Can initiate early descent?
   return (
-    ((distanceToDestination < 200 || fl < 200) && fcuSelFl < cruiseFl && fcuSelFl < fl) ||
-    (distanceToDestination >= 200 && fl > 200 && fcuSelFl <= 200)
+    cruiseFl > 0 &&
+    (((distanceToDestination < 200 || fl < 200) && fcuSelFl < cruiseFl && fcuSelFl < fl && !hasStepDescent) ||
+      (distanceToDestination >= 200 && fl > 200 && fcuSelFl <= 200))
   );
 }
 
 export class FlightPhaseManager {
-  private readonly sub = this.bus.getSubscriber<NavigationEvents>();
+  private readonly sub = this.bus.getSubscriber<EngineOutEvents & NavigationEvents>();
 
   private readonly pressureAltitude = ConsumerValue.create(this.sub.on('fms_nav_pressure_altitude'), null);
+
+  private readonly isEngineOutCondition = ConsumerValue.create(this.sub.on('fms_engine_out_active'), false);
 
   private onGroundConfirmationNode = new ConfirmationNode(30 * 1000);
 
   private readonly activePhase = Subject.create(FmgcFlightPhase.Preflight);
 
   private phases: { [key in FmgcFlightPhase]: Phase } = {
-    [FmgcFlightPhase.Preflight]: new PreFlightPhase(this.pressureAltitude),
-    [FmgcFlightPhase.Takeoff]: new TakeOffPhase(this.pressureAltitude),
-    [FmgcFlightPhase.Climb]: new ClimbPhase(this.pressureAltitude),
-    [FmgcFlightPhase.Cruise]: new CruisePhase(this.pressureAltitude),
-    [FmgcFlightPhase.Descent]: new DescentPhase(this.pressureAltitude),
-    [FmgcFlightPhase.Approach]: new ApproachPhase(this.pressureAltitude),
-    [FmgcFlightPhase.GoAround]: new GoAroundPhase(this.pressureAltitude),
-    [FmgcFlightPhase.Done]: new DonePhase(this.pressureAltitude),
+    [FmgcFlightPhase.Preflight]: new PreFlightPhase(this.bus, this.pressureAltitude),
+    [FmgcFlightPhase.Takeoff]: new TakeOffPhase(this.bus, this.pressureAltitude),
+    [FmgcFlightPhase.Climb]: new ClimbPhase(this.bus, this.pressureAltitude),
+    [FmgcFlightPhase.Cruise]: new CruisePhase(this.bus, this.pressureAltitude),
+    [FmgcFlightPhase.Descent]: new DescentPhase(this.bus, this.pressureAltitude),
+    [FmgcFlightPhase.Approach]: new ApproachPhase(this.bus, this.pressureAltitude),
+    [FmgcFlightPhase.GoAround]: new GoAroundPhase(this.bus, this.pressureAltitude),
+    [FmgcFlightPhase.Done]: new DonePhase(this.bus, this.pressureAltitude),
   };
 
   private phaseChangeListeners: Array<(prev: FmgcFlightPhase, next: FmgcFlightPhase) => void> = [];
@@ -109,14 +113,14 @@ export class FlightPhaseManager {
     this.phaseChangeListeners.push(cb);
   }
 
-  handleFcuAltKnobPushPull(distanceToDestination: number): void {
+  handleFcuAltKnobPushPull(distanceToDestination: number, hasStepDescent: boolean): void {
     switch (this.phase) {
       case FmgcFlightPhase.Takeoff:
         this.changePhase(FmgcFlightPhase.Climb);
         break;
       case FmgcFlightPhase.Climb:
       case FmgcFlightPhase.Cruise:
-        if (canInitiateDes(distanceToDestination)) {
+        if (canInitiateDes(distanceToDestination, hasStepDescent)) {
           this.changePhase(FmgcFlightPhase.Descent);
         }
         break;
@@ -124,7 +128,7 @@ export class FlightPhaseManager {
     }
   }
 
-  handleFcuAltKnobTurn(distanceToDestination: number): void {
+  handleFcuAltKnobTurn(distanceToDestination: number, hasStepDescent: boolean): void {
     if (this.phase === FmgcFlightPhase.Cruise) {
       const activeVerticalMode = SimVar.GetSimVarValue('L:A32NX_FMA_VERTICAL_MODE', 'Enum');
       const VS = SimVar.GetSimVarValue('L:A32NX_AUTOPILOT_VS_SELECTED', 'feet per minute');
@@ -134,14 +138,14 @@ export class FlightPhaseManager {
           (activeVerticalMode === VerticalMode.VS && VS < 0) ||
           (activeVerticalMode === VerticalMode.FPA && FPA < 0) ||
           activeVerticalMode === VerticalMode.DES) &&
-        canInitiateDes(distanceToDestination)
+        canInitiateDes(distanceToDestination, hasStepDescent)
       ) {
         this.changePhase(FmgcFlightPhase.Descent);
       }
     }
   }
 
-  handleFcuVSKnob(distanceToDestination: number, onStepClimbDescent: () => void): void {
+  handleFcuVSKnob(distanceToDestination: number, hasStepDescent: boolean, onStepClimbDescent: () => void): void {
     if (this.phase === FmgcFlightPhase.Climb || this.phase === FmgcFlightPhase.Cruise) {
       /** a timeout of 100ms is required in order to receive the updated autopilot vertical mode */
       setTimeout(() => {
@@ -152,7 +156,7 @@ export class FlightPhaseManager {
           (activeVerticalMode === VerticalMode.VS && VS < 0) ||
           (activeVerticalMode === VerticalMode.FPA && FPA < 0)
         ) {
-          if (canInitiateDes(distanceToDestination)) {
+          if (canInitiateDes(distanceToDestination, hasStepDescent)) {
             this.changePhase(FmgcFlightPhase.Descent);
           } else {
             onStepClimbDescent();
@@ -185,9 +189,10 @@ export class FlightPhaseManager {
 
   handleNewDestinationAirportEntered(): void {
     if (this.phase === FmgcFlightPhase.GoAround) {
-      const accAlt = isAllEngineOn()
-        ? Arinc429Word.fromSimVarValue('L:A32NX_FM1_MISSED_ACC_ALT')
-        : Arinc429Word.fromSimVarValue('L:A32NX_FM1_MISSED_EO_ACC_ALT');
+      // FIXME: EO ACC ALT is advisory only.
+      const accAlt = this.isEngineOutCondition.get()
+        ? Arinc429Word.fromSimVarValue('L:A32NX_FM1_EO_ACC_ALT')
+        : Arinc429Word.fromSimVarValue('L:A32NX_FM1_ACC_ALT');
       if (Simplane.getAltitude() > accAlt.valueOr(0)) {
         this.changePhase(FmgcFlightPhase.Climb);
       }

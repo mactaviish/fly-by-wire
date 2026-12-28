@@ -1,5 +1,4 @@
-// @ts-strict-ignore
-// Copyright (c) 2022-2024 FlyByWire Simulations
+// Copyright (c) 2022-2026 FlyByWire Simulations
 // SPDX-License-Identifier: GPL-3.0
 
 import { TurnDirection } from '../../navdata/shared/types/ProcedureLeg';
@@ -15,7 +14,7 @@ export class MathUtils {
 
   public static TWO_PI = Math.PI * 2;
 
-  private static optiPow10 = [];
+  private static optiPow10: number[] = [];
 
   public static fastToFixed(val: number, fraction: number): string {
     if (fraction <= 0) {
@@ -302,7 +301,7 @@ export class MathUtils {
    * @param pressure current pressure hpa
    * @returns True Air Speed
    */
-  public static convertKCasToKTAS(kcas, oat, pressure): number {
+  public static convertKCasToKTAS(kcas: number, oat: number, pressure: number): number {
     return (
       1479.1 *
       Math.sqrt(
@@ -541,7 +540,7 @@ export class MathUtils {
    * @param lower lowest boundary value
    * @param upper highest boundary value
    */
-  public static clamp(value, lower, upper) {
+  public static clamp(value: number, lower: number, upper: number) {
     return Math.min(Math.max(value, lower), upper);
   }
 
@@ -555,8 +554,38 @@ export class MathUtils {
     return Math.round(value / quantum) * quantum;
   }
 
-  static interpolate(x: number, x0: number, x1: number, y0: number, y1: number): number {
+  public static interpolate(x: number, x0: number, x1: number, y0: number, y1: number): number {
     return (y0 * (x1 - x) + y1 * (x - x0)) / (x1 - x0);
+  }
+
+  /**
+   * Round a number up to a specified quantum.
+   * @param value The number to round.
+   * @param quantum The quantum to round to, defaults to 1.
+   * @returns The rounded number.
+   */
+  public static ceil(value: number, quantum = 1): number {
+    return Math.ceil(value / quantum) * quantum;
+  }
+
+  /**
+   * Round a number down to a specified quantum.
+   * @param value The number to round.
+   * @param quantum The quantum to round to, defaults to 1.
+   * @returns The rounded number.
+   */
+  public static floor(value: number, quantum = 1): number {
+    return Math.floor(value / quantum) * quantum;
+  }
+
+  /**
+   * Truncate number toward zero with a specified quantum.
+   * @param value The number to truncate.
+   * @param quantum The quantum to truncate to, defaults to 1.
+   * @returns The truncated number.
+   */
+  public static trunc(value: number, quantum = 1): number {
+    return Math.trunc(value / quantum) * quantum;
   }
 
   /**

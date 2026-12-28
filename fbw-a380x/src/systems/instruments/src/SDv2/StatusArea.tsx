@@ -8,16 +8,16 @@ import {
   EventBus,
   FSComponent,
   MappedSubject,
-  Subject,
   Subscription,
   VNode,
 } from '@microsoft/msfs-sdk';
 
 import './style.scss';
 import '../index.scss';
+import { DateFormatting } from '@shared/DateFormatting';
 import { Arinc429LocalVarConsumerSubject, NXDataStore, NXUnits } from '@flybywiresim/fbw-sdk';
 import { SDSimvars } from './SDSimvarPublisher';
-import { A380XFcuBusEvents } from '@shared/publishers/A380XFcuBusPublisher';
+import { FcuEfisCpBusEvents } from '@shared/publishers/EfisCpBusPublisher';
 import { FqmsBusEvents } from '@shared/publishers/FqmsBusPublisher';
 
 export interface PermanentDataProps {
@@ -26,17 +26,10 @@ export interface PermanentDataProps {
 
 const getValuePrefix = (value: number) => (value >= 0 ? '+' : '');
 
-const getCurrentHHMMSS = (seconds: number) => {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secondsLeft = Math.floor(seconds - hours * 3600 - minutes * 60).toFixed(0);
-  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secondsLeft.toString().padStart(2, '0')}`;
-};
-
 export class PermanentData extends DisplayComponent<PermanentDataProps> {
   private readonly subscriptions: Subscription[] = [];
 
-  private readonly sub = this.props.bus.getSubscriber<SDSimvars & ClockEvents & FqmsBusEvents & A380XFcuBusEvents>();
+  private readonly sub = this.props.bus.getSubscriber<SDSimvars & ClockEvents & FqmsBusEvents & FcuEfisCpBusEvents>();
 
   private readonly sat = Arinc429LocalVarConsumerSubject.create(this.sub.on('sat'));
 
@@ -45,10 +38,10 @@ export class PermanentData extends DisplayComponent<PermanentDataProps> {
   private readonly zp = Arinc429LocalVarConsumerSubject.create(this.sub.on('altitude'));
 
   private readonly fcuLeftEisDiscreteWord2 = Arinc429LocalVarConsumerSubject.create(
-    this.sub.on('a380x_fcu_eis_discrete_word_2_left'),
+    this.sub.on('fcu_efis_l_discrete_word_2'),
   );
   private readonly fcuRightEisDiscreteWord2 = Arinc429LocalVarConsumerSubject.create(
-    this.sub.on('a380x_fcu_eis_discrete_word_2_right'),
+    this.sub.on('fcu_efis_r_discrete_word_2'),
   );
 
   private readonly tatClass = this.tat.map((tat) => `F25 EndAlign ${tat.isNormalOperation() ? 'Green' : 'Amber'}`);
@@ -71,7 +64,7 @@ export class PermanentData extends DisplayComponent<PermanentDataProps> {
 
   private readonly isaVisibility = MappedSubject.create(
     ([fcuLeft, fcuRight, zp, sat]) =>
-      (fcuLeft.bitValueOr(28, false) || fcuRight.bitValueOr(28, false)) &&
+      (fcuLeft.bitValueOr(11, true) || fcuRight.bitValueOr(11, true)) &&
       zp.isNormalOperation() &&
       sat.isNormalOperation()
         ? 'inherit'
@@ -92,19 +85,13 @@ export class PermanentData extends DisplayComponent<PermanentDataProps> {
 
   private readonly zuluTime = ConsumerSubject.create(this.sub.on('zuluTime'), 0);
 
-  private readonly timeHHMM = this.zuluTime.map((seconds) => getCurrentHHMMSS(seconds).substring(0, 6));
-  private readonly timeSS = this.zuluTime.map((seconds) => getCurrentHHMMSS(seconds).substring(6));
+  private readonly timeHHMM = this.zuluTime.map((seconds) =>
+    DateFormatting.secondsToHHmmssString(seconds).substring(0, 6),
+  );
+  private readonly timeSS = this.zuluTime.map((seconds) => DateFormatting.secondsToHHmmssString(seconds).substring(6));
 
   // This call to NXUnits ensures that metricWeightVal is set early on
-  private readonly userWeight = Subject.create<'KG' | 'LBS'>(NXUnits.userWeightUnit());
-
-  private readonly configMetricUnitsSub = NXDataStore.getAndSubscribeLegacy(
-    'CONFIG_USING_METRIC_UNIT',
-    (_, value) => {
-      this.userWeight.set(value === '1' ? 'KG' : 'LBS');
-    },
-    '1',
-  );
+  private readonly userWeight = NXDataStore.getSetting('CONFIG_USING_METRIC_UNIT').map((v) => (v ? 'KG' : 'LBS'));
 
   private readonly fqmsFuelQuantity = Arinc429LocalVarConsumerSubject.create(this.sub.on('fqms_total_fuel_on_board'));
   private readonly fuelWeightText = MappedSubject.create(
@@ -150,6 +137,7 @@ export class PermanentData extends DisplayComponent<PermanentDataProps> {
     super.onAfterRender(node);
 
     this.subscriptions.push(
+      this.userWeight,
       this.sat,
       this.tat,
       this.zp,
@@ -180,8 +168,6 @@ export class PermanentData extends DisplayComponent<PermanentDataProps> {
   }
 
   destroy(): void {
-    this.configMetricUnitsSub();
-
     for (const s of this.subscriptions) {
       s.destroy();
     }

@@ -1,5 +1,5 @@
 // @ts-strict-ignore
-// Copyright (c) 2021-2025 FlyByWire Simulations
+// Copyright (c) 2021-2026 FlyByWire Simulations
 // Copyright (c) 2021-2022 Synaptic Simulations
 //
 // SPDX-License-Identifier: GPL-3.0
@@ -17,6 +17,7 @@ import {
   Departure,
   Fix,
   LegType,
+  MathUtils,
   MagVar,
   ProcedureTransition,
   Runway,
@@ -24,6 +25,7 @@ import {
   TurnDirection,
   WaypointConstraintType,
   WaypointDescriptor,
+  DepartureRunwayTransition,
 } from '@flybywiresim/fbw-sdk';
 import { OriginSegment } from '@fmgc/flightplanning/segments/OriginSegment';
 import {
@@ -61,7 +63,7 @@ import {
   PerformanceDataFlightPlanSyncEvents,
   SyncFlightPlanEvents,
 } from '@fmgc/flightplanning/sync/FlightPlanEvents';
-import { BitFlags, EventBus, Publisher, Subscription } from '@microsoft/msfs-sdk';
+import { BitFlags, EventBus, Publisher, Subscription, Value } from '@microsoft/msfs-sdk';
 import { FlightPlan } from '@fmgc/flightplanning/plans/FlightPlan';
 import { AlternateFlightPlan } from '@fmgc/flightplanning/plans/AlternateFlightPlan';
 import { FixInfoEntry } from '@fmgc/flightplanning/plans/FixInfo';
@@ -79,6 +81,17 @@ import { ReadonlyPendingAirways } from '@fmgc/flightplanning/plans/ReadonlyPendi
 import { RemotePendingAirways } from '@fmgc/flightplanning/plans/RemotePendingAirways';
 import { FlightPlanBatch } from '@fmgc/flightplanning/plans/FlightPlanBatch';
 import { FlightPlanQueuedOperation } from '@fmgc/flightplanning/plans/FlightPlanQueuedOperation';
+import {
+  cloneWindEntry,
+  debugFormatWindEntry,
+  isPartlyFilledWindVector,
+  isWindVectorComplete,
+  PropagatedWindEntry,
+  PropagationType,
+  WindEntry,
+} from '../data/wind';
+import { EngineOutDepartureSegment } from '../segments/EngineOutDepartureSegment';
+import { FlightPlanIndex } from '../FlightPlanManager';
 
 export interface FlightPlanContext {
   get syncClientID(): number;
@@ -95,12 +108,29 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
 
   private subscriptions: Subscription[] = [];
 
+  private static readonly WindCache: PropagatedWindEntry[] = [];
+
+  /**
+   * Holder containing the draft wind entries of the flightplan keyed by the leg index.
+   * If the value contains null, no draft wind entries have been created.
+   * If undefined, draft winds are disabled per fpm config.
+   */
+  protected readonly draftCruiseWindEntries: Value<Map<number, WindEntry[]> | null> | undefined;
+
   protected constructor(
     protected readonly context: FlightPlanContext,
     public readonly index: number,
     public readonly bus: EventBus,
+    protected readonly maxCruiseWindLevels?: number,
+    public readonly timeCreated?: number,
+    draftOnWindsOnWindEdit = false,
   ) {
     this.perfSyncPub = this.bus.getPublisher<PerformanceDataFlightPlanSyncEvents<P>>();
+
+    if (draftOnWindsOnWindEdit && index !== FlightPlanIndex.Temporary && index !== FlightPlanIndex.Uplink) {
+      this.draftCruiseWindEntries = Value.create(null);
+    }
+    this.wasModified = false;
   }
 
   public async processSyncEvent(
@@ -240,6 +270,11 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     }
   }
 
+  /**
+   * Whether the flight plan was modified after import or creation using a lateral or vertical flight plan revision.
+   */
+  public wasModified: boolean;
+
   get legCount() {
     return this.allLegs.length;
   }
@@ -309,6 +344,7 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
   get isDepartureProcedureActive(): boolean {
     return (
       this.departureSegment.procedure !== undefined &&
+      this.departureSegment.procedure !== null &&
       ((this.departureRunwayTransitionSegment.legCount > 0 && this.activeLegIndex < this.findLastDepartureLeg()[2]) ||
         this.isProcedureBeingFlownInSegment(this.departureSegment.procedure.ident, this.enrouteSegment)) // legs of departure are moved to enroute after direct
     );
@@ -332,11 +368,7 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     for (let i = 0; i < this.allLegs.length; i++) {
       const element = this.allLegs[i];
 
-      if (element.isDiscontinuity === true) {
-        continue;
-      }
-
-      if (!element.isXF()) {
+      if (!isLeg(element) || !element.isXF()) {
         continue;
       }
 
@@ -345,6 +377,30 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
       }
 
       return i;
+    }
+
+    return -1;
+  }
+
+  /**
+   * Finds the index of the first XF leg whose fix has the same coordintes as the coordinates provided, or -1 if none is found
+   *
+   * @param lat the latitude of the coordinates to look for
+   * @param lon the longitude of the coordinates to look for
+   */
+  findLegIndexByCoordinates(lat: number, lon: number): number {
+    for (let i = 0; i < this.allLegs.length; i++) {
+      const element = this.allLegs[i];
+
+      if (!isLeg(element) || !element.isXF()) {
+        continue;
+      }
+
+      const fixLocation = element.terminationWaypoint().location;
+
+      if (MathUtils.isAboutEqual(fixLocation.lat, lat) && MathUtils.isAboutEqual(fixLocation.long, lon)) {
+        return i;
+      }
     }
 
     return -1;
@@ -569,9 +625,27 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     }
   }
 
+  syncCruiseWindChange(atIndex: number) {
+    const leg = this.elementAt(atIndex);
+
+    if (leg.isDiscontinuity === false) {
+      this.sendEvent('flightPlan.setCruiseWinds', {
+        syncClientID: this.context.syncClientID,
+        planIndex: this.index,
+        batchStack: this.context.batchStack,
+        atIndex,
+        forAlternate: this instanceof AlternateFlightPlan,
+        newCruiseWinds: leg.cruiseWindEntries,
+      });
+    }
+  }
+
   originSegment = new OriginSegment(this);
 
   departureRunwayTransitionSegment = new DepartureRunwayTransitionSegment(this);
+
+  /** This is a special segment that is not actually included in the plan legs, but existing for drawing of the EOSID. */
+  public readonly engineOutDepartureSegment: EngineOutDepartureSegment = new EngineOutDepartureSegment(this);
 
   departureSegment = new DepartureSegment(this);
 
@@ -615,32 +689,24 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
   }
 
   get destinationLeg() {
-    return this.elementAt(this.destinationLegIndex);
+    const destinationLegIndex = this.destinationLegIndex;
+    return destinationLegIndex !== null ? this.legElementAt(destinationLegIndex) : undefined;
   }
 
   get destinationLegIndex() {
-    let targetSegment: FlightPlanSegment = undefined;
-
-    if (this.destinationSegment.allLegs.length > 0) {
-      targetSegment = this.destinationSegment;
-    } else if (this.approachSegment.allLegs.length > 0) {
-      targetSegment = this.approachSegment;
-    } else if (this.enrouteSegment.allLegs.length > 0) {
-      targetSegment = this.enrouteSegment;
-    } else {
-      return -1;
-    }
-
-    let accumulator = 0;
-    for (const segment of this.orderedSegments) {
-      accumulator += segment.allLegs.length;
-
-      if (segment === targetSegment) {
-        break;
+    for (let i = this.firstMissedApproachLegIndex - 1; i >= 0; i--) {
+      const leg = this.maybeElementAt(i);
+      if (
+        isLeg(leg) &&
+        (leg.definition.approachWaypointDescriptor === ApproachWaypointDescriptor.MissedApproachPoint ||
+          areDatabaseItemsEqual(leg.terminationWaypoint(), this.destinationAirport) ||
+          areDatabaseItemsEqual(leg.terminationWaypoint(), this.destinationRunway))
+      ) {
+        return i;
       }
     }
 
-    return accumulator - 1;
+    return null;
   }
 
   get endsAtRunway() {
@@ -712,6 +778,11 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     }
 
     return this.cachedAllLegs;
+  }
+
+  /** @inheritdoc */
+  public getEngineOutDepartureLegs() {
+    return this.engineOutDepartureSegment.allLegs;
   }
 
   /**
@@ -865,7 +936,7 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     this.incrementVersion();
   }
 
-  get originRunway(): Runway {
+  get originRunway(): Runway | undefined {
     return this.originSegment.originRunway;
   }
 
@@ -876,7 +947,7 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     this.incrementVersion();
   }
 
-  get departureRunwayTransition(): ProcedureTransition {
+  get departureRunwayTransition(): DepartureRunwayTransition {
     return this.departureRunwayTransitionSegment.procedure;
   }
 
@@ -965,7 +1036,6 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
    */
   async setApproach(databaseId: string | undefined) {
     await this.approachSegment.setProcedure(databaseId).then(() => this.incrementVersion());
-
     await this.flushOperationQueue();
     this.incrementVersion();
   }
@@ -981,7 +1051,7 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     this.incrementVersion();
   }
 
-  get destinationRunway(): Runway {
+  get destinationRunway(): Runway | undefined {
     return this.destinationSegment.destinationRunway;
   }
 
@@ -1465,7 +1535,7 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
   async addOrEditManualHold(
     atIndex: number,
     desiredHold: HoldData,
-    modifiedHold: HoldData,
+    modifiedHold: HoldData | undefined,
     defaultHold: HoldData,
   ): Promise<number> {
     const targetLeg = this.elementAt(atIndex);
@@ -2482,7 +2552,10 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
             throw new Error('[FMS/FPM] Duplicate leg cannot be a discontinuity');
           }
 
-          duplicateLeg.withDefinitionFrom(firstArrivalLeg).withPilotEnteredDataFrom(firstArrivalLeg);
+          // Do not copy pilot entered data since the arrival leg will not have any such data as the arrival has only
+          // just been selected when we string (right?)
+          // If we did, we'd override pilot entered data on the upstream segment
+          duplicateLeg.withDefinitionFrom(firstArrivalLeg);
 
           this.removeRange(duplicatePlanIndex + 1, firstArrivalLegIndexInPlan + 1);
           duplicateSegment.strung = true;
@@ -2817,8 +2890,364 @@ export abstract class BaseFlightPlan<P extends FlightPlanPerformanceData = Fligh
     this.incrementVersion();
   }
 
-  protected hasLegAt(index: number): boolean {
+  hasLegAt(index: number): boolean {
     return isLeg(this.maybeElementAt(index));
+  }
+
+  propagateWindsAt(atIndex: number, result: PropagatedWindEntry[]): PropagatedWindEntry[] {
+    let numWindEntries = 0;
+
+    for (let i = 0; i < this.firstMissedApproachLegIndex; i++) {
+      const element = this.maybeElementAt(i);
+
+      if (!isLeg(element)) {
+        continue;
+      }
+
+      const entries = this.draftCruiseWindEntries?.get()?.get(i) ?? element.cruiseWindEntries;
+      if (entries !== undefined) {
+        for (const windEntry of entries) {
+          let windPropagationType: PropagationType;
+          // Enforce entry type for entries without altitude.
+          if (i === atIndex || windEntry.altitude === undefined) {
+            windPropagationType = PropagationType.Entry;
+          } else if (i < atIndex) {
+            windPropagationType = PropagationType.Forward;
+          } else {
+            windPropagationType = PropagationType.Backward;
+          }
+
+          const existingEntryIndex = result.findIndex(
+            (e, index) =>
+              ((windEntry.altitude === undefined && e.altitude === undefined && e.sourceLegIndex === i) ||
+                Math.round(e.altitude / 100) === Math.round(windEntry.altitude / 100)) &&
+              index < numWindEntries,
+          );
+
+          const existing = existingEntryIndex !== -1 ? result[existingEntryIndex] : undefined;
+
+          if (existing !== undefined) {
+            if (windPropagationType !== PropagationType.Backward) {
+              existing.altitude = windEntry.altitude;
+              existing.vector = windEntry.vector;
+              existing.type = windPropagationType;
+              existing.sourceLegIndex = i;
+            }
+          } else if (numWindEntries < (this.maxCruiseWindLevels ?? 0)) {
+            if (numWindEntries >= result.length) {
+              result.push({
+                altitude: windEntry.altitude,
+                vector: windEntry.vector,
+                type: windPropagationType,
+                sourceLegIndex: i,
+              });
+            } else {
+              result[numWindEntries].altitude = windEntry.altitude;
+              result[numWindEntries].vector = windEntry.vector;
+              result[numWindEntries].type = windPropagationType;
+              result[numWindEntries].sourceLegIndex = i;
+            }
+
+            numWindEntries++;
+          }
+        }
+      }
+    }
+
+    return BaseFlightPlan.sortWindEntriesByAltitude(result.slice(0, numWindEntries));
+  }
+
+  async addCruiseWindEntry(atIndex: number, entry: WindEntry, checkDraftConfig = true): Promise<void> {
+    const leg = this.maybeElementAt(atIndex);
+
+    if (leg === undefined) {
+      console.error('[FMS/FPM] Tried to add a cruise wind entry at a non-existing leg at index', atIndex);
+      return;
+    }
+
+    if (leg?.isDiscontinuity === true) {
+      console.error('[FMS/FPM] Tried to add a cruise wind entry to a non-leg element');
+      return;
+    }
+
+    if (!leg.isXF()) {
+      console.error('[FMS/FPM] Tried to add a cruise wind entry to a non-XF leg');
+      return;
+    }
+
+    if (checkDraftConfig) {
+      this.prepareCruiseWindDraftModification();
+    }
+
+    const draftEntries = this.draftCruiseWindEntries?.get()?.get(atIndex) ?? null;
+    const hasDraft = draftEntries !== null;
+
+    if (!hasDraft && (entry.altitude === undefined || isPartlyFilledWindVector(entry.vector))) {
+      return;
+    }
+
+    const windEntries = draftEntries ?? leg.cruiseWindEntries;
+    // Only allow one entry with undefined altitude.
+    const entryIdx = windEntries.findIndex(
+      (e) =>
+        (entry.altitude === undefined && e.altitude === undefined) ||
+        (e.altitude !== undefined &&
+          entry.altitude !== undefined &&
+          Math.round(e.altitude / 100) === Math.round(entry.altitude / 100)),
+    );
+    if (entryIdx !== -1) {
+      // Tried to add a cruise wind entry with the same altitude as an existing one. Editing the existing one instead
+      this.editCruiseWindEntry(atIndex, entryIdx, entry, checkDraftConfig);
+    } else {
+      windEntries.push(entry);
+      // Sort the entries by altitude in descending order.
+      windEntries.sort((a, b) => (b.altitude ?? 0) - (a.altitude ?? 0));
+    }
+    if (!hasDraft) {
+      this.syncCruiseWindChange(atIndex);
+    } else {
+      this.incrementVersion();
+    }
+  }
+
+  async deleteCruiseWindEntry(atIndex: number, altitude: number, checkDraftConfig = true): Promise<void> {
+    const leg = this.maybeElementAt(atIndex);
+
+    if (leg === undefined) {
+      console.error('[FMS/FPM] Tried to delete a cruise wind entry at a non-existing leg at index', atIndex);
+      return;
+    }
+
+    if (leg.isDiscontinuity === true) {
+      console.error('[FMS/FPM] Tried to delete a cruise wind entry to a non-leg element');
+      return;
+    }
+
+    if (!leg.isXF()) {
+      console.error('[FMS/FPM] Tried to delete a cruise wind entry to a non-XF leg');
+      return;
+    }
+
+    if (checkDraftConfig) {
+      this.prepareCruiseWindDraftModification();
+    }
+    const draftEntries = this.draftCruiseWindEntries?.get()?.get(atIndex) ?? null;
+    const hasDraft = draftEntries != null;
+    const legWindEntries = draftEntries ?? leg.cruiseWindEntries;
+
+    if (
+      !legWindEntries.some(
+        (e) => e.altitude !== undefined && Math.round(e.altitude / 100) === Math.round(altitude / 100),
+      )
+    ) {
+      console.error('[FMS/FPM] Tried to delete a cruise wind entry that does not exist');
+      return;
+    }
+
+    for (let i = 0; i < legWindEntries.length; i++) {
+      const e = legWindEntries[i];
+      // You cannot delete a propagated wind entry (FCOM)
+      if (e.altitude !== undefined && Math.round(e.altitude / 100) === Math.round(altitude / 100)) {
+        legWindEntries.splice(i, 1);
+      }
+    }
+    // Sort the entries by altitude in descending order.
+    legWindEntries.sort((a, b) => (b.altitude ?? 0) - (a.altitude ?? 0));
+    if (hasDraft) {
+      this.syncCruiseWindChange(atIndex);
+    } else {
+      this.incrementVersion();
+    }
+  }
+
+  async editCruiseWindEntry(
+    atIndex: number,
+    entryIndex: number,
+    newEntry: WindEntry,
+    checkDraftConfig = true,
+  ): Promise<void> {
+    // FIXME there is some unverified logic here. For example, what happens when you edit an entry with a new altitude
+    // and an entry already exists at the new altitude? For now, we just edit the old one instead.
+
+    const leg = this.maybeElementAt(atIndex);
+
+    if (leg === undefined) {
+      console.error('[FMS/FPM] Tried to edit a cruise wind entry at a non-existing leg at index', atIndex);
+      return;
+    }
+
+    if (leg.isDiscontinuity === true) {
+      console.error('[FMS/FPM] Tried to edit a cruise wind entry to a non-leg element');
+      return;
+    }
+
+    if (!leg.isXF()) {
+      console.error('[FMS/FPM] Tried to edit a cruise wind entry to a non-XF leg');
+      return;
+    }
+
+    if (checkDraftConfig) {
+      this.prepareCruiseWindDraftModification();
+    }
+    const draftEntries = this.draftCruiseWindEntries?.get()?.get(atIndex) ?? null;
+    const hasDraft = draftEntries != null;
+    if (!hasDraft && (newEntry.altitude === undefined || isPartlyFilledWindVector(newEntry.vector))) {
+      return;
+    }
+
+    const propagatedEntries = this.propagateWindsAt(atIndex, BaseFlightPlan.WindCache);
+
+    const legWindEntries = draftEntries ?? leg.cruiseWindEntries;
+
+    // Check if the entry we clicked on has one of the four available cruise levels
+    const clickedEntry = propagatedEntries[entryIndex];
+    if (!clickedEntry) {
+      console.error(
+        "[FMS/FPM] Tried to edit a cruise wind entry that does not exist. If you're trying to edit a propagated wind entry, call this function with the source leg index instead",
+      );
+      return;
+    }
+
+    if (LnavConfig.VERBOSE_FPM_LOG) {
+      console.group('[FMS/FPM] Cruise wind modification');
+      console.log(`[FMS/FPM] 1) Entered ${debugFormatWindEntry(newEntry)}`);
+      console.log(`[FMS/FPM] 2) Clicked on entry ${debugFormatWindEntry(clickedEntry)}`);
+    }
+
+    // Check if the new altitude we entered already exists as a cruise wind entry level
+    const propagatedEntry = propagatedEntries.find(
+      (e) =>
+        (newEntry.altitude === undefined && e.altitude === undefined && e.sourceLegIndex === atIndex) ||
+        (e.altitude !== undefined &&
+          newEntry.altitude !== undefined &&
+          Math.round(e.altitude / 100) === Math.round(newEntry.altitude / 100)),
+    );
+    if (propagatedEntry !== undefined) {
+      LnavConfig.VERBOSE_FPM_LOG &&
+        console.log(`[FMS/FPM] 3) Entry found at new altitude ${debugFormatWindEntry(propagatedEntry)}`);
+
+      if (propagatedEntry.type === PropagationType.Entry) {
+        LnavConfig.VERBOSE_FPM_LOG &&
+          console.log(
+            `[FMS/FPM] 4) Propagated wind entry exists on this leg. Editing ${debugFormatWindEntry(propagatedEntry)}`,
+          );
+
+        const oldEntry = legWindEntries[entryIndex];
+
+        if (oldEntry !== undefined) {
+          if (isWindVectorComplete(oldEntry.vector) && isPartlyFilledWindVector(newEntry.vector)) {
+            newEntry.vector.direction = undefined;
+            newEntry.vector.magnitude = undefined;
+          }
+          oldEntry.vector = newEntry.vector;
+        }
+
+        if (!hasDraft) {
+          this.syncCruiseWindChange(atIndex);
+        } else {
+          this.incrementVersion();
+        }
+      } else {
+        LnavConfig.VERBOSE_FPM_LOG &&
+          console.log(
+            `[FMS/FPM] 4) Propagated wind comes from a different leg. Adding ${debugFormatWindEntry(newEntry)}`,
+          );
+
+        await this.addCruiseWindEntry(atIndex, newEntry, checkDraftConfig);
+      }
+    } else {
+      const hasAltitude = newEntry.altitude !== undefined;
+      if (LnavConfig.VERBOSE_FPM_LOG) {
+        if (hasAltitude) {
+          console.log(
+            `[FMS/FPM] 3) Editing a cruise wind entry. Deleting all entries at the old altitude (FL${(newEntry.altitude! / 100).toFixed(0).padStart(3, '0')}).`,
+          );
+        }
+        console.log(`[FMS/FPM] 4) Adding ${debugFormatWindEntry(newEntry)}`);
+      }
+      if (hasAltitude) {
+        // Delete all entries with the same altitude (FCOM)
+        await Promise.all(
+          this.allLegs
+            .map(
+              (l, i) =>
+                [
+                  !isDiscontinuity(l) &&
+                    this.hasCruiseWindEntryAt(
+                      l,
+                      newEntry.altitude!,
+                      this.draftCruiseWindEntries?.get()?.get(i) ?? null,
+                    ),
+                  i,
+                ] as const,
+            )
+            .filter(([shouldDeleteCruiseWind, _]) => shouldDeleteCruiseWind)
+            .map(([_, i]) => this.deleteCruiseWindEntry(i, newEntry.altitude!, checkDraftConfig)),
+        );
+      }
+      await this.addCruiseWindEntry(atIndex, newEntry, checkDraftConfig);
+    }
+
+    LnavConfig.VERBOSE_FPM_LOG && console.groupEnd();
+  }
+
+  /**
+   * Gets the index of the last leg located before a discontinuity
+   * @returns null if no discontinuity exists, the leg index before the discontinuity otherwise
+   */
+  getLastLegIndexBeforeDiscontinuity(): number | null {
+    for (let i = this.activeLegIndex; i < this.allLegs.length; i++) {
+      const nextLeg = this.maybeElementAt(i + 1);
+      if (!nextLeg || nextLeg.isDiscontinuity) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  hasCruiseWindEntryAt(leg: FlightPlanLeg, altitude: number, legDraftCruiseWindEntries: WindEntry[] | null): boolean {
+    return (legDraftCruiseWindEntries ?? leg.cruiseWindEntries).some(
+      (entry) => entry.altitude !== undefined && Math.round(entry.altitude / 100) === Math.round(altitude / 100),
+    );
+  }
+
+  protected deleteCruiseDraftWindEntries(): boolean {
+    if (this.draftCruiseWindEntries !== undefined) {
+      this.draftCruiseWindEntries.set(null);
+      return true;
+    }
+    return false;
+  }
+
+  private prepareCruiseWindDraftModification(): void {
+    if (this.draftCruiseWindEntries === undefined) {
+      return;
+    }
+
+    // Clone wind entries for the draft if they haven't been cloned yet
+    if (this.draftCruiseWindEntries.get() === null) {
+      const map: Map<number, WindEntry[]> = new Map();
+      for (let i = this.activeLegIndex; i < this.firstMissedApproachLegIndex; i++) {
+        const leg = this.maybeElementAt(i);
+        if (isLeg(leg)) {
+          const cruiseWindEntries = leg.cruiseWindEntries;
+          const legWindEntries: WindEntry[] = [];
+          for (let j = 0; j < cruiseWindEntries.length; j++) {
+            const cruiseWindEntry = cruiseWindEntries[j];
+            legWindEntries.push(cloneWindEntry(cruiseWindEntry));
+          }
+          map.set(i, legWindEntries);
+        }
+      }
+      this.draftCruiseWindEntries.set(map);
+    }
+  }
+
+  private static sortWindEntriesByAltitude(entries: PropagatedWindEntry[]) {
+    const altitudeSorted = entries.filter((e) => e.altitude !== undefined).sort((a, b) => b.altitude! - a.altitude!);
+    let sortIndex = 0;
+    // Retain the order of undefined altitudes, others are sorted as is.
+    return entries.map((v) => (v.altitude === undefined ? v : altitudeSorted[sortIndex++]));
   }
 }
 

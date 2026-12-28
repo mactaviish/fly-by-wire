@@ -7,7 +7,7 @@ import {
   DeferredProcedure,
   DeferredProcedureType,
   FMS_PRED_UNRELIABLE_CHECKLIST_ITEM,
-} from 'instruments/src/MsfsAvionicsCommon/EcamMessages';
+} from '..';
 
 // Convention for IDs:
 // First two digits: ATA chapter
@@ -86,12 +86,12 @@ export const EcamAbnormalSensedAta27: { [n: number]: AbnormalProcedure } = {
         sensed: false,
       },
       {
-        name: 'AFS CTL PNL KNOB AVAIL FOR BUG SETTING',
+        name: 'F/CTL BKUP CTL ACTIVE',
         style: ChecklistLineStyle.Green,
         sensed: false,
       },
       {
-        name: 'F/CTL BKUP CTL ACTIVE',
+        name: 'AFS CTL PNL KNOB AVAIL FOR BUG SETTING',
         style: ChecklistLineStyle.Green,
         sensed: false,
       },

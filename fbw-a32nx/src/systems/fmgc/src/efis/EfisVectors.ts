@@ -44,6 +44,8 @@ export class EfisVectors {
     SimVarValueType.Enum,
   );
 
+  private readonly eoSidVectorCache: PathVector[] = [];
+
   constructor(
     private readonly bus: EventBus,
     private readonly flightPlanService: FlightPlanService,
@@ -76,8 +78,12 @@ export class EfisVectors {
 
       this.tryProcessFlightPlan(FlightPlanIndex.Active, side, true);
       this.tryProcessFlightPlan(FlightPlanIndex.Temporary, side, true);
-      this.tryProcessFlightPlan(FlightPlanIndex.FirstSecondary, side, true);
 
+      for (let i = 1; i <= this.efisInterfaces[side].numSecondaryFlightPlans; i++) {
+        this.tryProcessFlightPlan(FlightPlanIndex.FirstSecondary + i - 1, side, true);
+      }
+
+      // TODO why is this using different path vectors to the transmit calls
       const activeFlightPlanVectors =
         this.guidanceController.activeGeometry?.getAllPathVectors(this.guidanceController.activeLegIndex) ?? [];
 
@@ -93,7 +99,10 @@ export class EfisVectors {
     } else {
       this.tryProcessFlightPlan(FlightPlanIndex.Active, side);
       this.tryProcessFlightPlan(FlightPlanIndex.Temporary, side);
-      this.tryProcessFlightPlan(FlightPlanIndex.FirstSecondary, side);
+
+      for (let i = 1; i <= this.efisInterfaces[side].numSecondaryFlightPlans; i++) {
+        this.tryProcessFlightPlan(FlightPlanIndex.FirstSecondary + i - 1, side);
+      }
     }
   }
 
@@ -122,6 +131,7 @@ export class EfisVectors {
           this.transmit(null, EfisVectorsGroup.DASHED, side);
           this.transmit(null, EfisVectorsGroup.MISSED, side);
           this.transmit(null, EfisVectorsGroup.ALTERNATE, side);
+          this.transmit(null, EfisVectorsGroup.ACTIVE_EOSID, side);
           break;
         case FlightPlanIndex.Temporary:
           this.transmit(null, EfisVectorsGroup.TEMPORARY, side);
@@ -129,7 +139,9 @@ export class EfisVectors {
         case FlightPlanIndex.FirstSecondary:
         case FlightPlanIndex.Uplink:
         default:
-          this.transmit(null, EfisVectorsGroup.SECONDARY, side);
+          if (!this.efisInterfaces[side].shouldTransmitAnySecondary()) {
+            this.transmit(null, EfisVectorsGroup.SECONDARY, side);
+          }
           break;
       }
 
@@ -176,6 +188,7 @@ export class EfisVectors {
             EfisVectorsGroup.ACTIVE,
             EfisVectorsGroup.MISSED,
             EfisVectorsGroup.ALTERNATE,
+            EfisVectorsGroup.ACTIVE_EOSID,
           );
           this.transmit(null, EfisVectorsGroup.DASHED, side);
         } else {
@@ -186,6 +199,7 @@ export class EfisVectors {
             EfisVectorsGroup.DASHED,
             EfisVectorsGroup.MISSED,
             EfisVectorsGroup.ALTERNATE,
+            EfisVectorsGroup.ACTIVE_EOSID,
           );
         }
         break;
@@ -194,9 +208,9 @@ export class EfisVectors {
         this.transmitFlightPlan(plan, side, EfisVectorsGroup.TEMPORARY);
         break;
       default:
-        if (this.efisInterfaces[side].shouldTransmitSecondary()) {
+        if (this.efisInterfaces[side].shouldTransmitSecondary(planIndex - FlightPlanIndex.FirstSecondary + 1)) {
           this.transmitFlightPlan(plan, side, EfisVectorsGroup.SECONDARY);
-        } else {
+        } else if (!this.efisInterfaces[side].shouldTransmitAnySecondary()) {
           this.transmit(null, EfisVectorsGroup.SECONDARY, side);
         }
         break;
@@ -209,6 +223,7 @@ export class EfisVectors {
     mainGroup: EfisVectorsGroup,
     missedApproachGroup = mainGroup,
     alternateGroup = mainGroup,
+    eosidGroup?: EfisVectorsGroup,
   ) {
     const mode: EfisNdMode = SimVar.GetSimVarValue(`L:A32NX_EFIS_${side}_ND_MODE`, 'number');
     const isPlanMode = mode === EfisNdMode.PLAN;
@@ -222,6 +237,10 @@ export class EfisVectors {
 
       if (alternateGroup !== mainGroup) {
         this.transmit(null, alternateGroup, side);
+      }
+
+      if (eosidGroup) {
+        this.transmit(null, eosidGroup, side);
       }
 
       return;
@@ -249,6 +268,13 @@ export class EfisVectors {
       }
     } else if (missedApproachGroup !== mainGroup) {
       this.transmit(null, missedApproachGroup, side);
+    }
+
+    const transmitEosid = eosidGroup && this.efisInterfaces[side].shouldTransmitEosid(plan.index, isPlanMode);
+    if (transmitEosid) {
+      this.transmit(FlightPlanUtils.getEngineOutVectorsInFlightPlan(plan, this.eoSidVectorCache), eosidGroup, side);
+    } else if (eosidGroup) {
+      this.transmit(null, eosidGroup, side);
     }
 
     this.transmit(vectors, mainGroup, side);

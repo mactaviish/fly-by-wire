@@ -1,16 +1,135 @@
 # Changelog
 
-<!-- The changelog is used to record user-visible changes since the previous stable release. -->
-<!-- For example a fix for a bug that was only in the dev version, and not the stable, would not be recorded here. -->
-<!-- Code refactoring and similar changes with no user-visible effects would also not be recorded here. -->
-<!-- The text should focus on changes the user would see, rather than code changes that are not visible. -->
-<!-- ⚠⚠ Please follow the format provided ⚠⚠ -->
-<!-- Always use "1." at the start instead of "2. " or "X. " as GitHub will auto renumber everything. -->
-<!-- Use the following format below -->
-<!--  1. [Changed Area] Title of changes - @github username (Name)  -->
-<!-- The changed area should be prefixed with "A32NX/" or "A380X/" if only one of them is affected. -->
+<!--
+This changelog tells users what they will notice when upgrading from the previous stable release.
 
-## 0.15.0
+Add an entry only if both of these are true:
+- The change has a user-visible effect.
+- The effect is a difference from the previous stable release.
+
+Do not add entries for internal refactors, maintenance, or backend improvements with no user-visible effect.
+Do not add an entry for a fix to a bug introduced after the previous stable release; stable users never had that bug,
+so its fix is not part of their upgrade. Describe what users will experience, not the implementation details.
+
+Add every new entry to the end of the current release's list. The current release is the first release section below;
+append the entry immediately before the next release heading, without reordering existing entries.
+
+Use this format:
+1. [Changed Area] Title of changes - @github username (Name)
+
+Always start an item with "1."; GitHub will number the rendered list automatically. Prefix the changed area with
+"A32NX/" or "A380X/" when only one aircraft is affected.
+-->
+
+## 2024.2.0
+
+1. [ATSU] Add support for BeyondATC and SayIntentions AI as METAR/ATIS sources - @saschl
+1. [A32NX/TCAS] Improve PFD Resolution Advisory graphics, introduce TCAS bus - @lukecologne (luke)
+1. [A380X/FMS] Fix TOW on FUEL&LOAD page showing gross weight instead of takeoff weight in flight - @HendersonTyler
+1. [PFD] Reduced size of white FMA messages on PFD - @BravoMike99 (bruno_pt99)
+1. [A380X] Update aircraft to MSFS2024 native modular aircraft - @heclak (Heclak)
+1. [A380X/MODEL] Performance optimization of 3D model with reduced draw calls - @heclak (Heclak)
+1. [A380X/MODEL] VRAM usage reduction with texture optimization and use of mipmaps for lower spec systems - @heclak (Heclak)
+1. [A380X/MODEL] Add new cabinless variant for better performance on low spec systems - @heclak (Heclak)
+1. [A380X/MODEL] Add parallax windows on cabinless variant based on cabin layout - @heclak (Heclak)
+1. [A380X/MODEL] Update windshield texture to be cleaner - @heclak (Heclak)
+1. [A380X/MODEL] Update windshield to use 2024 rain and wiper effects - @heclak (Heclak)
+1. [A380X/MODEL] Add window heating elements to front windshield - @heclak (Heclak)
+1. [A380X/MODEL] Fix right KCCU SEC PLAN button not working - @heclak (Heclak)
+1. [A380X/LIGHTS] Fix beacon and strobe light timing and pattern to match references - @heclak (Heclak)
+1. [A380X/LIGHTS] Update cockpit with new MIP lighting - @heclak (Heclak), @Repsol2k
+1. [A380X/LIGHTS] Update external lighting positioning and brightness - @heclak (Heclak)
+1. [A380X/LIGHTS] Add taxi cam wing light fx - @heclak (Heclak)
+1. [A380X/MODEL] Add window plugs to windows - @heclak (Heclak)
+1. [A380X/MODEL] Add ability to hide the sidestick for better visibility of the OIT - @heclak (Heclak)
+1. [A380X/LIGHTS] Add cockpit reading lights - @heclak (Heclak)
+1. [A380X] Fix aircraft rolling off the taxiway in the ready screen when using a runway start - @heclak (Heclak)
+1. [A380X/MODEL] Improve clickspots on throttle levers to make it easier to click on nearby objects - @heclak (Heclak)
+1. [A380X/MODEL] Fix OIT backlighting wrongly connected to MFD backlighting - @heclak (Heclak)
+1. [A380X/ECAM] Add RELIGHT IN FLIGHT, TAILPIPE FIRE, VOLCANIC ASH ENCOUNTER, BOMB ON BOARD and SEVERE TURBULENCE abnormal non-sensed checklists  - @Jonny23787 (Jonathan)
+1. [A380X/MFD] Worked around a sim bug where the right side cursor was sometimes oriented incorrectly - @tracernz (Mike)
+1. [A32NX/FMS] Added full support for EOSIDs (engine out SID) - @tracernz (Mike)
+1. [A32NX/FMS] Improved engine out detection logic and added MCDU page EO CLR - @tracernz (Mike)
+1. [FMS] Automatically delete minimums when the approach is changed - @BravoMike99 (bruno_pt99)
+1. [A380X/FMS] Dash TAXI fuel entry on FUEL&LOAD page after takeoff - @HendersonTyler
+1. [A380X/MFD] Fixed TMPY being generated upon accessing  vertical revision pages - @BravoMike99 (bruno_pt99)
+1. [A380X/MFD] Alternate flightplan or go around legs can be loaded on the vertical revision pages - @BravoMike99 (bruno_pt99)
+1. [A380X/MFD] Show approach QNH and TEMP as mandatory only when closer than 180 NM to destination or when predictions are unavailable - @matze-tech (matze2346)
+1. [A380X/FWS] Improve ROW/ROP callouts, changed autobrake off master caution light to 3 seconds - @BravoMike99 (bruno_pt99)
+1. [A380X/OIT] Restart FLT OPS startup sequence after laptop power loss - @HendersonTyler (Tyler Henderson)
+1. [A380X/MFD] Fix LS field remaining blank on F-PLN arrival page when no landing system is available or selected - @matze-tech (matze2346)
+1. [A380X/PRIM] Move FE to PRIM and add SPD LIM flag - @lukecologne (luke)
+1. [A380X/PRIM] Improve speed trend behaviour - @lukecologne (luke)
+1. [A380X/FWS] Add NAV UNRELIABLE AIRSPEED INDICATION procedure - @matze-tech (matze2346)
+1. [A380X/FLIGHT MODEL] Bounced landings fix plus added pitch inertia - @donstim (donbikes)
+1. [A380X] Fix character spawning under the ground in walkaround mode - @heclak (Heclak)
+1. [A380X] Add pilot avatar to cockpit in external views - @heclak (Heclak)
+1. [A380X/FLIGHT MODEL] Fix for tires sinking into runway - @donstim (donbikes)
+1. [A380X/MFD] Accept inches in QNH as 4 digits and change placeholder based on FCU setting - @BravoMike99 (bruno_pt99)
+1. [A380X/FMS] Disable destination QNH, temperature and wind fields on the PERF APPR page if no destination airport exists - @HendersonTyler
+1. [A380X/MFD] Show dashed placeholders for unset APPR and airport idents on PERF APPR page - @zain-asif-dev
+1. [A380X/MFD] Fix F speed showing CONF3 value instead of F2 on PERF APPR page - @smchuk
+1. [A32NX/FWS] Add `BARO VALUE DISAGREE` master caution, rename `ALTI DISCREPANCY` master caution to `ALT DISCREPANCY` - @FozzieHi (fozzie)
+1. [A380X/LIGHTS] Implement storm light switch function - @heclak (Heclak)
+1. [A380X/LIGHTS] Add side console lights - @heclak (Heclak)
+1. [A380X/RMP] Fixed a bug where the PILOT_TRANSMITTER_SET key event would toggle transmission rather than only setting it on - @tracernz (Mike)
+1. [MISC] Refactor handling of unknown enum values to fix issues with GSX "complete now" feature and potential other wasm crashes - @Saschl
+1. [FMS] Fix a bug where the flight number was not retained when entering a new FROM/TO - @tracernz (Mike)
+1. [Sounds] Fixed boarding complete and welcome onboard announcements playing simultaneously by adding a delay between them - @Ditoo29 (dito29 on Discord) & Saschl
+1. [EFB] Fix rendering issues in pushback page causing display to turn black - @heclak (Heclak)
+1. [EFB] Improve pushback line to be drawn as a constant length - @heclak (Heclak)
+1. [ATSU] Fix lowercase weather source names and MSFS METAR reports - @tracernz (Mike)
+1. [A32NX] Added ECAM control panel circuit breaker - @tracernz (Mike)
+1. [A32NX/MCDU] Fix QNH empty placeholder not reacting to selected barometric setting unit on FCU - @matze-tech (matze2346)
+1. [A32NX/FMS] Fixed an issue where the hold page would sometimes bug when creating a hold - @tracernz (Mike)
+1. [A380X/FMS] Allow cruise flight level pilot entry below FCU altitude - @BravoMike99 (bruno_pt99)
+1. [A380X/FG] Add Flight Guidance part to the PRIMs - @lukecologne (luke)
+1. [A380X/FG] Add new A380 specific modes: OP CLB armed, RWY armed ALT CRZ armed - @lukecologne (luke)
+1. [A380X/FG] Add ALT Button (push to level off) functionality - @lukecologne (luke)
+1. [A380X/PFD] FPV/VV is now small while the FDs are active - @lukecologne (luke)
+1. [A380X/PFD] FDs in TRK/FPA mode are now also displayed in crossed bars style instead of FPD - @lukecologne (luke)
+1. [A380X/FG] Add FD bar flashing for mode reversion and initial FD engagement - @lukecologne (luke)
+1. [A380X/FG] Add FD reset during ROLL OUT when diverging from runway heading - @lukecologne (luke)
+1. [A380X/VD] Fix VD altitude constraint display and logic - @lukecologne & BravoMike99
+1. [A32NX/FMS] Accept tropopause pilot entry as flight level - @BravoMike99 (bruno_pt99)
+1. [A32NX/FMS] Fixed CRZ FL showing as amber after cruise phase on the INIT page - @BravoMike99 (bruno_pt99)
+1. [A32NX/FMS] Added flight phase restrictions to CRZ TEMP, GND TEMP, FROM/TO & CO RTE on the INIT page - @BravoMike99 (bruno_pt99)
+1. [A32NX/FMS] Layout improvements in PERF and INIT pages when mandatory data is missing in the active flightplan - @BravoMike99 (bruno_pt99)
+1. [A380X/FCTL] Add pitch up compensation in flare law - @lukecologne (luke)
+1. [A32NX/EFB] Update A32NX takeoff perf calcs - @donstim (donbikes)
+1. [A380X/FLIGHT MODEL] Fix outer fuel tank transfer rate - @donstim (donbikes)
+1. [A32NX/FMS] Allow cruise flight level pilot entry below FCU altitude - @BravoMike99 (bruno_pt99)
+1. [A32NX/FG] Fixed uncommanded OP CLB activation during approach - @lukecologne (luke)
+1. [A32NX/FG] Fixed ground speed mini not working below 700 feet - @lukecologne (luke)
+1. [A32NX/FG] Fixed managed speed target not constrained by characteristic speeds outside of approach phase - @lukecologne (luke)
+1. [A32NX/FG] Fixed ATHR being constrainted by "F" speed when landing in CONF 3 - @lukecologne (luke)
+1. [A32NX/FG] Target the lower speed margin when underspeeding or on geometric path in DES mode - @lukecologne (luke)
+1. [A380X/FWS] Single chime sound can be interrupted - @BravoMike99 (bruno_pt99)
+1. [A380X/RMP] Fix RMP brightness initialisation - @CameronCarlyon (YouBaconMeCrazy)
+1. [A380X] Make flightdeck lighting panel-state and time-of-day aware. Adjust existing values. @CameronCarlyon (YouBaconMeCrazy)
+1. [FMS] Limit step descent guidance to -1000fpm - @Jonny23787 (Jonathan), @BlueberryKing (BlueberryKing)
+1. [A380X/SD] Correct EL/DC page APU TR text display color - @ksleungac (pzb-851. [A380X/FMS] Added FMS WIND page - @BravoMike99 (bruno_pt99)
+1. [A380X/FMS] Added "ENTRY NOT IN LIST" message - @BravoMike99 (bruno_pt99)
+1. [A380X/FMS] Fixed minimums of non active flightplans being taken into account - @BravoMike99 (bruno_pt99)
+1. [A380X/FMS] Added wind uplink request - @BravoMike99 (bruno_pt99)
+1. [A32NX/FMS] Disable approach wind modification if no airport is present - @BravoMike99 (bruno_pt99)
+1. [A32NX/FUEL SYSTEM] Close center tank valves if they are triggered open with no fuel in center tank - @donstim (donbikes)
+1. [A380X/FUEL SYSTEM] Prevent CG control transfer end from ending normal trim tank transfers - @donstim (donbikes)
+1. [A32NX/FMS] Fixed +/- altitude constraints entered on the F-PLN page being inverted - @shinji1100
+1. [A32NX/FMS] Fixed FM light coming up too often - @saschl
+1. [EFB] Fixed local PDFs not displaying in EFB - @saschl
+1. [A380X/FLIGHT MODEL] Flight model fixes - @donstim (donbikes)
+1. [A32NX/FMS] Fix Vs1g for CONF 1+F and fix Vls for CONF 3 CG=>25%
+1. [A32NX/FCTL] Added new rotation law - @lukecologne (luke)
+1. [A32NX/FCTL] Added new FCDC outputs and moved F/CTL SD page to use FCDC data - @lukecologne (luke)
+1. [A32NX/FCTL] Improvements to the PFD lower area spoiler and THS indications - @lukecologne (luke)
+1. [ND] Added dashes for GS or TAS on ND when word is NCD - @eagle941 (pythonist)
+1. [FG] Disable manual switching between speed/mach mode in managed speed, force mode to FMS request - @lukecologne (luke)
+1. [FG] Enable selection of the LOC only mode when all RAs are failed - @lukecologne (luke)
+1. [A380X/FCTL] Add the Backup Control Module - @lukecologne (luke)
+1. [A380X/FMS] Fixed cruise preselected speed not updating during climb phase - @BravoMike99 (bruno_pt99)
+
+## 2024.1.0
 
 1. [OVHD] Implement FAULT light flickering during self-test sequence of PRIM, SEC, ELAC, FAC - @flogross89 (floridude)
 1. [A32NX/SFCC] Added implementation of SAP and FAP in SFCC - @Eagle941 (Joe)
@@ -36,7 +155,7 @@
 1. [A32NX/FMS] Adjusted TRANS ALT allowed entry range - @Jonny23787 (Jonathan)
 1. [A32NX/FMS] Fix "NOT ALLOWED IN NAV" when sequencing TO waypoint while in LOC mode - @BravoMike99 (bruno_pt99)
 1. [A380X/SD] Improve STS page: Add deferred procedures, page switching, MORE page, improve performance - @flogross89 (floridude)
-1. [A32NX/FMS] Adjusted position of flight phase and flight number on PROG page  - @Jonny23787 (Jonathan)
+1. [A32NX/FMS] Adjusted position of flight phase and flight number on PROG page - @Jonny23787 (Jonathan)
 1. [A32NX/A380X] Properly handle `PARKING_BRAKE_ON` and `PARKING_BRAKE_OFF` key events - @tracernz (Mike)
 1. [A380X/PFD] Increase PFD trim wheel rotation speed - @lukecologne (luke)
 1. [A380X/FWS] Add FCTL and OVERSPEED abnormal sensed procedures - @Jonny23787 (Jonathan)
@@ -47,7 +166,7 @@
 1. [ATSU] Fix certain aerodromes ATIS letter not being retrieved correctly - @clc0609 (Coby)
 1. [A380X/FUEL SYSTEM] Fuel system update - @donstim (donbikes) & @Maximilian-Reuter (\_chaoz_)
 1. [FMS] Fix incorrect sign on glideslope angle (FS2020 only) - @tracernz (Mike)
-1. [A32NX/OVHD] Update battery button annunciators to be bright regardless of BRT/DIM switch position - @BravoMike99 (bruno_pt99)
+1. [A32NX/OVHD] Update battery OFF light to be bright regardless of BRT/DIM switch position - @BravoMike99 (bruno_pt99)
 1. [A380X] Fix aircraft resting on nose in aircraft selection window in 2024 - @heclak (Heclak)
 1. [FMS] Fixed pseudo waypoints symbols being offset after a direct to - @BlueberryKing (BlueberryKing)
 1. [A32NX/SFCC] Added implementation of slat baulk and slat alpha lock functions in SFCC - @Eagle941 (Joe)
@@ -91,6 +210,63 @@
 1. [A32NX/FWS] Add `ATC/XPDR STBY` master caution - @FozzieHi (fozzie)
 1. [A380X/OVHD] Fixed auto seat belt logic - @FlyByTim (FlyByTim)
 1. [A380X/FWS] Fixed seat belt/ground spoiler inhibition logic - @FlyByTim (FlyByTim)
+1. [A32NX/MCDU] Hide ATC MENU prompts depending on CPDLC connection status - @BravoMike99 (bruno_pt99)
+1. [A32NX/MCDU] Add "KEY NOT ACTIVE" scratchpad message to unallocated LSKs on pages under ATC MENU - @BravoMike99 (bruno_pt99)
+1. [A32NX/FWS] Fixed AP OFF audio playing more than 3 times - @BravoMike99 (bruno_pt99)
+1. [A380X/FWS] Fix SD page flicker when using ALL button - @matze-tech (matze2346)
+1. [A380X/RMP] Fix light bleed on RMP audio knobs - @heclak (Heclak)
+1. [A32NX/EFB] Added Departure Change Checklist to EFB - @FlyByTim (FlyByTim)
+1. [A380X/MFD] Fix CPNY F-PLN REQUEST button disabled when airport ICAO not found in failed Simbrief import - @heclak (Heclak)
+1. [A380X/RMP] Fix FO RMP integrated lights not working - @heclak (Heclak)
+1. [A32NX/FWS] Add `GEAR NOT DOWNLOCKED` master warning - @FozzieHi (fozzie)
+1. [A380X/FMS] Add secondary flight plans to A380X - @flogross89 (floridude), @BravoMike99 (bruno_pt99)
+1. [A380X/FMS] Allow edition of vnav descent speed - @BravoMike99 (bruno_pt99)
+1. [A32NX/MCDU] Fix ND reset to the departure airport when selecting the destination for approach - @Ditoo29 (dito29)
+1. [A380X/FMS] Allow "INSERT NEXT WPT" revision at the flightplan origin - @BravoMike99 (bruno_pt99)
+1. [A32NX/FMS] Fixed the BRG and TRK lines on the first two rows of the flight plan page - @tracernz (Mike)
+1. [A380X/OVHD] Fix GND CTL Pushbutton activating REMOTE C/B CTL - @BravoMike99 (bruno_pt99)
+1. [A380X/MODEL] Unlink CKPT DOOR LCKG SYS and OXYGEN RESET buttons - @Jonny23787 (Jonathan)
+1. [A380X/MODEL] Match animation speed of GND HYD buttons to other overhead buttons - @Jonny23787 (Jonathan)
+1. [A32NX/FMS] Improve accuracy of WIND/TEMP page layout - @BlueberryKing (BlueberryKing)
+1. [A32NX/FMS] Fully incorporate WIND page entries into performance predictions - @BlueberryKing (BlueberryKing)
+1. [A32NX/FMS] Implement `ONLY SPD ENTRY ALLOWED` message - @BlueberryKing (BlueberryKing)
+1. [A380X/MFD] Added support for the US Units option - MikioDK (Mikio), @tracernz (Mike)
+1. [A380X/MFD] Add details to "FORMAT ERROR" and "ENTRY OUT OF RANGE" messages - @BravoMike99 (bruno_pt99)
+1. [A380X/MFD] Fixed GA THR RED, ACCEL & EO not respecting arrival transition altitude - @BravoMike99 (bruno_pt99)
+1. [A380X/Fuel] Only try to equalize feedtanks when each is below transfer limit - @Maximilian-Reuter (\_chaoz_)
+1. [A380X/MFD] Added IMMEDIATE EXIT/RESUME HOLD button to the F-PLN page - @BravoMike99 (bruno_pt99)
+1. [A32NX/FWS] Add message grouping and order messages based on priority - @FozzieHi (fozzie)
+1. [FMS] Add lateral discontinuity ahead fms message - @BravoMike99 (bruno_pt99)
+1. [A32NX/FWS] Add `THR LEVERS NOT SET` master caution - @FozzieHi (fozzie)
+1. [A380X/PFD] Add "APPR 1" on LS button press if no capability computed by systems - @BravoMike99 (bruno_pt99)
+1. [A380X/FLIGHT MODEL] Fight model update  - @donstim (donbikes)
+1. [A32NX/FMS] Update layout of DIR TO page to reflect HW H4 - @BlueberryKing (BlueberryKing)
+1. [A32NX/FE] Add pitch and low energy warnings, improve VCTrend computation - @lukecologne (luke)
+1. [A32NX/FWS] Add `ELEC APU GEN FAULT` master caution and APU GEN fault light - @FozzieHi (fozzie)
+1. [A32NX/FWS] Fix master warning / caution lights sometimes not extinguishing properly - @FozzieHi (fozzie)
+1. [FMS] Fixed an issue where waypoints around lateral discontinuities and at enroute/procedure boundaries were sometimes not sent to the ND - @tracernz (Mike)
+1. [FMS] Fixed an issue where the WPT overlay on the ND showed terminal waypoints in enroute range - @tracernz (Mike)
+1. [A32NX/SD] Add abnormal pressurisation indications to CRZ SD page - @Jonny23787 (Jonathan)
+1. [A32NX/FWS] Fixed Radio altimeter callouts being overfly sensitive to terrain changes - @BravoMike99 (bruno_pt99), @lukecologne (luke)
+1. [A32NX/FWS] Added Five Hundred callout only not on glide option - @BravoMike99 (bruno_pt99)
+1. [A32NX] Split navigation lights into two separate systems - @tracernz (Mike)
+1. [A380X/FG] Fixed autopilot managed speed target not limited by characteristic speeds outside of approach - @BravoMike99 (bruno_pt99)
+1. [A32NX/EFB] Skip the departure change checklist in efb - @Lucas-IQ21 (Lucas)
+1. [A32NX/FWS] Add `GEAR NOT UPLOCKED` master caution - @FozzieHi (fozzie)
+1. [A32NX/MCDU] Fix NEW DEST not available in LAT REV on first flightplan waypoint - @BravoMike99 (bruno_pt99)
+1. [A32NX/ELEC] Fixed some electrical systems powering up erroneously on load which may have caused spurious FWS warnings - @FozzieHi (fozzie)
+1. [A32NX/FLIGHT MODEL] Updated flight model for MSFS 2024 - @donstim (donbikes)
+1. [A380X/FLIGHT MODEL] Fixes drag level for MSFS 2024 native version - @donstim (donbikes)
+1. [A380X/FUEL SYSTEM] Fixes unbalanced fuel transfer when transfer not active for all feed tanks - @donstim (donbikes)
+1. [A380X/MFD] Fix SURV page radio buttons not matching the actual state of the TCAS system - @heclak (Heclak)
+1. [A380X/MFD] Fix TAKEOFF PERF page radio buttons not syncing correctly when both MFDs are used - @heclak (Heclak)
+1. [A32NX/FWS] Add `ELEC EMER CONFIG` master warning, `EMER GEN 1 LINE OFF` and `RAT FAULT` master cautions and `EMER GEN` memo - @FozzieHi (fozzie)
+1. [A32NX/FWS] Add `FAC 1(2)(1+2) FAULT` master cautions - @FozzieHi (fozzie)
+1. [A32NX/MCDU] Renamed "CHECK SPEED MODE" message to "SET MANAGED SPEED"- @BravoMike99 (bruno_pt99)
+1. [EFB] Added a cold temperature correction calculator - @tracernz (Mike)
+1. [A380X/MFD] Fixed PERF APPR QNH entries in inHg being displayed as hPa - @Daboss57 (Daboss57)
+1. [EFB] Add FAA and LIDO charts supplied by MSFS2024 - @tracernz (Mike)
+1. [A32NX/FLIGHT MODEL] Updated A32NX flight model for MSFS 2024 - @donstim (donbikes)
 
 ## 0.14.0
 
@@ -237,6 +413,7 @@
 1. [A32NX] Fix some knobs snapping back to start position when turned to max value - @heclak (Heclak)
 1. [ND] Fix terrain display smearing issue - @flogross89 (floridude)
 1. [MISC] Prevent long sim freezes in some scenarios in MSFS 2024 - @Benjozork (Benjamin Dupont)
+1. [A380X/Flight Model] Flight Model update for MSFS 2024 - @donstim (donbikes)
 
 ## 0.13.0
 
